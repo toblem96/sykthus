@@ -1,0 +1,121 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sykthus/spill/beslutninger.dart';
+import 'package:sykthus/spill/game_state.dart';
+import 'package:sykthus/spill/meta.dart';
+
+/// Fersk stat uten kjøpte oppgraderinger — [meta] er en global, så den må
+/// nullstilles for at kaffe-avbruddet skal være aktuelt.
+GameState _rigg() {
+  meta.kjopte.clear();
+  return GameState();
+}
+
+/// Det avbruddene har lov til å røre. Endres ingen av disse, var utfallet gratis.
+List<int> _avtrykk(GameState s) => [s.penger, s.moral, s.adminKost];
+
+/// Står for «spilleren gjorde ingenting og lot de to sekundene gå».
+const _timeout = '(lot tida renne ut)';
+
+void main() {
+  test('ingen gratis utvei: hvert eneste utfall koster penger, moral eller gebyr', () {
+    for (final id in alleAvbrudd) {
+      // Alle måtene spilleren kan møte avbruddet på: hver knapp, pluss det å
+      // la de to sekundene renne ut.
+      final utfall = <String>[
+        for (final v in byggAvbrudd(id, _rigg()).valg) v.tekst,
+        _timeout,
+      ];
+
+      for (final navn in utfall) {
+        final s = _rigg();
+        // Bygg på nytt per utfall: skjemagebyret trekkes ved bygging.
+        final a = byggAvbrudd(id, s);
+        final gjor = navn == _timeout
+            ? a.ignorer
+            : a.valg.firstWhere((v) => v.tekst == navn).gjor;
+
+        final for0 = _avtrykk(s);
+        final e = gjor(s);
+
+        expect(_avtrykk(s), isNot(equals(for0)),
+            reason: '«$id» → «$navn» endret verken penger, moral eller gebyr. '
+                'Alt som popper opp skal ha en pris.');
+        expect(e.melding, isNotEmpty,
+            reason: '«$id» → «$navn» sa ikke fra hva det kostet.');
+      }
+    }
+  });
+
+  test('å nøle koster mer enn å svare nei', () {
+    // Kaffe og kurs: avslag tar moral, timeout tar dobbelt.
+    for (final id in ['kaffe', 'kurs']) {
+      final sNei = _rigg();
+      byggAvbrudd(id, sNei).valg.first.gjor(sNei); // første knapp = «nei»
+      final sNol = _rigg();
+      byggAvbrudd(id, sNol).ignorer(sNol);
+
+      expect(sNol.moral, lessThan(sNei.moral),
+          reason: '«$id»: å ignorere skal svi mer enn å avslå.');
+    }
+
+    // Prosjektgruppa straffer i kroner — og tar moral på toppen når du tier.
+    final sAvslag = _rigg();
+    final aAvslag = byggAvbrudd('prosjekt', sAvslag);
+    aAvslag.valg.firstWhere((v) => v.fare).gjor(sAvslag);
+    final sTaus = _rigg();
+    byggAvbrudd('prosjekt', sTaus).ignorer(sTaus);
+
+    expect(sTaus.penger, lessThan(sAvslag.penger),
+        reason: 'prosjekt: å ignorere skal koste mer enn å avslå.');
+    expect(sTaus.moral, lessThan(sAvslag.moral));
+  });
+
+  test('skjema: for sent gir dobbelt gebyr og dobbelt moraltap', () {
+    for (var run = 0; run < 50; run++) {
+      final sITide = _rigg();
+      final aITide = byggAvbrudd('skjema', sITide);
+      aITide.valg.single.gjor(sITide);
+
+      final sForSent = _rigg();
+      final aForSent = byggAvbrudd('skjema', sForSent);
+      aForSent.ignorer(sForSent);
+
+      expect(sITide.adminKost, greaterThan(0));
+      expect(sForSent.adminKost, greaterThan(0));
+      expect(sITide.antSkjema, 1);
+      expect(sForSent.antSkjema, 1);
+      // Moraltapet er fast: 2 i tide, 4 for sent.
+      expect(sITide.moral, 70 - 2);
+      expect(sForSent.moral, 70 - 4);
+    }
+  });
+
+  test('ledigeTilbud: bare det som er aktuelt, og aldri to ganger', () {
+    final s = _rigg();
+    // Fersk kveld: kaffe og kurs er aktuelt, prosjekt finnes ikke ennå.
+    expect(ledigeTilbud(s, {}), containsAll(['kaffe', 'kurs']));
+    expect(ledigeTilbud(s, {}), isNot(contains('prosjekt')));
+
+    // Prosjektgruppa har kommet.
+    s.taskforcer = 1;
+    expect(ledigeTilbud(s, {}), contains('prosjekt'));
+
+    // Alt som er vist i kveld faller ut.
+    expect(ledigeTilbud(s, {'kaffe', 'kurs', 'prosjekt'}), isEmpty);
+
+    // Har du maskin fra før, slutter kaffe å dukke opp.
+    s.kaffemaskinKjopt = true;
+    expect(ledigeTilbud(s, {}), isNot(contains('kaffe')));
+  });
+
+  test('kurs sender nøyaktig to, og bare folk som faktisk er der', () {
+    final s = _rigg();
+    s.ansatte[0].status = 'sykemeldt';
+    s.ansatte[1].sluttet = true;
+    byggAvbrudd('kurs', s).valg.firstWhere((v) => !v.fare && v.tekst.contains('Send')).gjor(s);
+
+    final paaKurs = s.ansatte.where((a) => a.paaKurs).toList();
+    expect(paaKurs.length, 2);
+    expect(paaKurs.any((a) => a.status == 'sykemeldt' || a.sluttet), isFalse);
+  });
+}

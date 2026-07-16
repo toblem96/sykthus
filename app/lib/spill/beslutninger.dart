@@ -1,0 +1,187 @@
+import '../tekster.dart';
+import 'game_state.dart';
+
+/// Katalogen over alt som avbryter deg på Vaktbørsen.
+///
+/// Regelen som holder hele mekanikken oppe: **ingen gratis utvei**. Hvert
+/// avbrudd har tre utfall — godta, avslå, og la de to sekundene renne ut — og
+/// alle tre koster noe. Å nøle koster alltid mest. Fjerner du prisen på ett av
+/// utfallene, blir nedtellinga pynt, og da ryker `beslutninger_test.dart`.
+///
+/// Effektene bor her og ikke i skjermen, slik at de kan testes uten å bygge UI.
+
+/// Hva et utfall gjorde. Meldinga vises som flash-linje på børsen, så spilleren
+/// alltid får vite hva nølingen kostet.
+class Effekt {
+  final String melding;
+  const Effekt(this.melding);
+}
+
+/// Én knapp i et avbrudd.
+class Valg {
+  final String tekst;
+
+  /// Rød ramme — brukes på valget som er dyrest eller dummest.
+  final bool fare;
+
+  final Effekt Function(GameState) gjor;
+  const Valg(this.tekst, this.gjor, {this.fare = false});
+}
+
+/// Et avbrudd ferdig trukket og klart å vise. Tekstene er allerede valgt, så
+/// samme objekt viser samme ordlyd hele veien ned.
+class Avbrudd {
+  final String id;
+
+  /// Den lille etiketten øverst i vinduet.
+  final String stempel;
+
+  final String tittel;
+  final String tekst;
+  final List<Valg> valg;
+
+  /// Når tida renner ut. Dette er aldri gratis.
+  final Effekt Function(GameState) ignorer;
+
+  const Avbrudd({
+    required this.id,
+    required this.stempel,
+    required this.tittel,
+    required this.tekst,
+    required this.valg,
+    required this.ignorer,
+  });
+}
+
+/// Alle avbrudd som finnes. Vakttesten går gjennom denne lista.
+const alleAvbrudd = ['skjema', 'kaffe', 'kurs', 'prosjekt'];
+
+/// Avbruddene som kan reises som «tilbud» akkurat nå — skjema har sin egen
+/// rytme og er ikke med her. [vist] er de som allerede har poppet opp i kveld.
+List<String> ledigeTilbud(GameState s, Set<String> vist) {
+  final pool = <String>[];
+  if (!s.harFastKaffe && !vist.contains('kaffe')) pool.add('kaffe');
+  final tilstede = s.ansatte
+      .where((a) => !a.sluttet && a.status != 'sykemeldt' && !a.paaKurs)
+      .length;
+  if (tilstede >= 2 && !vist.contains('kurs')) pool.add('kurs');
+  if (s.taskforcer > 0 && !vist.contains('prosjekt')) pool.add('prosjekt');
+  return pool;
+}
+
+/// Bygger avbruddet med id [id]. Tilfeldigheter (skjemaets ordlyd og gebyr)
+/// trekkes her, én gang, så godta og ignorer regner på samme grunnbeløp.
+Avbrudd byggAvbrudd(String id, GameState s) => switch (id) {
+      'skjema' => _skjema(),
+      'kaffe' => _kaffe(),
+      'kurs' => _kurs(),
+      'prosjekt' => _prosjekt(),
+      _ => throw ArgumentError('ukjent avbrudd: $id'),
+    };
+
+/// Skjemaveldet. Signering koster gebyr og litt moral; rekker du det ikke,
+/// dobles begge deler.
+Avbrudd _skjema() {
+  final grunngebyr = 500 + rnd(3) * 500; // 500 | 1 000 | 1 500
+
+  Effekt signer(GameState s, {required bool iTide}) {
+    final gebyr = grunngebyr * (iTide ? 1 : 2);
+    final moralTap = iTide ? 2 : 4;
+    s.adminKost += gebyr;
+    s.moral = (s.moral - moralTap).clamp(0, 100);
+    s.antSkjema++;
+    return Effekt(iTide
+        ? 'Skjema signert: −${kr(gebyr)}, moral −$moralTap.'
+        : 'Skjema ikke levert i tide! −${kr(gebyr)}, moral −$moralTap.');
+  }
+
+  return Avbrudd(
+    id: 'skjema',
+    stempel: 'SKJEMA MÅ SIGNERES',
+    tittel: velg(skjemaTitler),
+    tekst: velg(skjemaTekster),
+    valg: [Valg('Signér', (s) => signer(s, iTide: true))],
+    ignorer: (s) => signer(s, iTide: false),
+  );
+}
+
+/// Kaffemaskinen. Å si nei høres på vaktrommet; å ikke svare høres bedre.
+Avbrudd _kaffe() => Avbrudd(
+      id: 'kaffe',
+      stempel: 'BESTEM DEG NÅ',
+      tittel: '☕ Ny kaffemaskin',
+      tekst: 'Skikkelig kaffe resten av løpet — mindre sykefravær. −8 000 kr.',
+      valg: [
+        Valg('Nei takk', (s) {
+          s.moral = (s.moral - 3).clamp(0, 100);
+          return const Effekt('Nei til kaffemaskin. De hørte det. (moral −3)');
+        }),
+        Valg('Kjøp (−8 000)', (s) {
+          s.penger -= 8000;
+          s.kaffemaskinKjopt = true;
+          s.kaffe = true;
+          return const Effekt('Kaffemaskin kjøpt. Endelig ordentlig kaffe.');
+        }),
+      ],
+      ignorer: (s) {
+        s.moral = (s.moral - 6).clamp(0, 100);
+        return const Effekt('Du svarte ikke engang om kaffen. (moral −6)');
+      },
+    );
+
+/// Kompetanseheving. Dyrt og tømmer vaktlista i natt — men moralen spretter.
+Avbrudd _kurs() => Avbrudd(
+      id: 'kurs',
+      stempel: 'BESTEM DEG NÅ',
+      tittel: '🎓 Kompetanseheving',
+      tekst: 'Send to pleiere på pasientsikkerhetskurs? Moral +15 — men de er '
+          'borte i natt. −6 000 kr.',
+      valg: [
+        Valg('Nei', (s) {
+          s.moral = (s.moral - 3).clamp(0, 100);
+          return const Effekt('Kurset avslått. HR noterer det. (moral −3)');
+        }),
+        Valg('Send (−6 000)', (s) {
+          s.penger -= 6000;
+          s.moral = (s.moral + 15).clamp(0, 100);
+          var n = 0;
+          for (final a in s.ansatte) {
+            if (!a.sluttet && a.status != 'sykemeldt' && !a.paaKurs && n < 2) {
+              a.paaKurs = true;
+              n++;
+            }
+          }
+          return const Effekt('To sendt på kurs (−6 000, moral +15). Borte i natt.');
+        }),
+      ],
+      ignorer: (s) {
+        s.moral = (s.moral - 6).clamp(0, 100);
+        return const Effekt('HR fikk aldri svar om kurset. (moral −6)');
+      },
+    );
+
+/// Prosjektgruppa. Godta er dyrest i kroner, men å tie koster både penger og
+/// anseelse — de tolker stillhet som noe å ta opp i neste møte.
+Avbrudd _prosjekt() => Avbrudd(
+      id: 'prosjekt',
+      stempel: 'BESTEM DEG NÅ',
+      tittel: '📊 Prosjektgruppa foreslår',
+      tekst: '«Omorganisering av vaktrommet for økt flyt.» Godtar du? '
+          'Å ignorere dem koster mest.',
+      valg: [
+        Valg('Avslå (−4 000)', (s) {
+          s.penger -= 4000;
+          return const Effekt('Forslag avslått. De ble fornærmet (−4 000).');
+        }, fare: true),
+        Valg('Godta (−12 000)', (s) {
+          s.penger -= 12000;
+          return const Effekt('Forslag godtatt (−12 000). Ingen målbar effekt.');
+        }),
+      ],
+      ignorer: (s) {
+        s.penger -= 6000;
+        s.moral = (s.moral - 3).clamp(0, 100);
+        return const Effekt(
+            'Forslag ikke besvart (−6 000). De snakker om deg. (moral −3)');
+      },
+    );

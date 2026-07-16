@@ -1,0 +1,17 @@
+# Byggartefakter — reproduserbare, hører ikke hjemme i historikken
+*.apk
+*.log
+app/build/
+
+# Lokalt byggmiljø (maskinspesifikke stier til Flutter/JDK/Android SDK)
+app/android/local.properties
+app/android/.gradle/
+app/.dart_tool/
+app/.flutter-plugins-dependencies
+
+# Verktøy
+.claude/scheduled_tasks.lock
+.superpowers/
+.playwright-mcp/
+.idea/
+*.iml

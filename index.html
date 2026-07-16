@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<title>SYKTHUS – Nattvaktsimulator</title>
+<style>
+  :root{
+    --natt:#0d1a17;
+    --panel:#14231f;
+    --panel2:#1a2c27;
+    --linje:#2c453d;
+    --tekst:#dcefe4;
+    --dus:#8fae9f;
+    --gronn:#57b98a;
+    --gronn-mork:#2e5c48;
+    --gul:#f2d24b;
+    --rod:#ff5c47;
+    --oransje:#ffb27d;
+    /* validert kategorisk palett (kapasitetsbar) */
+    --k-pleier:#3fa475;
+    --k-amf:#f04a35;
+    --k-vikar:#3697d1;
+    --k-gata:#b47c26;
+    --mono:Consolas,"Cascadia Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--natt)}
+  body{color:var(--tekst);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45;min-height:100vh}
+  #app{max-width:1080px;margin:0 auto;padding:16px 16px 60px}
+  small{color:var(--dus)}
+
+  /* ---------- topplinje ---------- */
+  header.topp{
+    display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;
+    border:1px solid var(--linje);background:var(--panel);
+    padding:10px 16px;border-radius:4px;margin-bottom:14px;
+  }
+  .logo{
+    background:var(--gronn-mork);color:#fff;font-weight:900;letter-spacing:.18em;
+    font-size:1rem;padding:5px 12px;border-radius:3px;text-transform:uppercase;
+    border-left:6px solid var(--gronn);
+  }
+  .stat{font-family:var(--mono);font-size:.95rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .stat b{color:var(--gul);font-weight:700}
+  .stat .poeng{color:var(--gronn)}
+  .maaler{display:flex;align-items:center;gap:5px;margin-left:auto}
+  .maaler .lbl{font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:var(--dus)}
+  .rute{width:16px;height:16px;border:1.5px solid var(--dus);border-radius:2px}
+  .rute.full{background:var(--rod);border-color:var(--rod);animation:blink .9s ease 2}
+  @keyframes blink{0%,100%{filter:none}50%{filter:brightness(2)}}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
+
+  /* ---------- paneler ---------- */
+  .skilt{
+    background:var(--gronn-mork);color:#fff;text-transform:uppercase;letter-spacing:.14em;
+    font-weight:800;font-size:.78rem;padding:6px 12px;border-radius:3px 3px 0 0;
+    border-left:6px solid var(--gronn);display:flex;justify-content:space-between;align-items:center;
+  }
+  .skilt .hint{font-weight:400;letter-spacing:.02em;text-transform:none;opacity:.8;font-size:.72rem}
+  .panel{border:1px solid var(--linje);border-radius:4px;background:var(--panel);margin-bottom:14px;overflow:hidden}
+  .panel .inn{padding:12px 14px}
+  .kolonner{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  @media (max-width:860px){.kolonner{grid-template-columns:1fr}}
+
+  /* ---------- knapper ---------- */
+  button{
+    font-family:inherit;font-size:.86rem;cursor:pointer;background:var(--panel2);
+    color:var(--tekst);border:1px solid var(--linje);border-radius:3px;padding:6px 12px;
+  }
+  button:hover:not(:disabled){border-color:var(--gronn);color:#fff}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible{outline:2px solid var(--gul);outline-offset:2px}
+  button.primar{
+    background:var(--gronn);border-color:var(--gronn);color:#08120e;font-weight:800;
+    text-transform:uppercase;letter-spacing:.08em;padding:12px 22px;font-size:.95rem;width:100%;
+  }
+  button.primar:hover{background:#6fd1a1;color:#08120e}
+  button.fare{border-color:#5a3b35;color:#ffb0a4}
+  button.fare:hover:not(:disabled){border-color:var(--rod);color:var(--rod)}
+  .pm{display:inline-flex;align-items:center;gap:7px}
+  .pm button{width:30px;padding:3px 0;font-weight:700}
+  .pm .ant{font-family:var(--mono);width:2ch;text-align:center}
+
+  /* ---------- bemanning ---------- */
+  .stab{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media (max-width:480px){.stab{grid-template-columns:1fr}}
+  .pleier{
+    border:1px solid var(--linje);border-radius:4px;background:var(--panel2);
+    padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:.85rem;
+  }
+  .pleier.borte{opacity:.45}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .dot.frisk{background:var(--gronn)} .dot.sliten{background:var(--gul)} .dot.syk{background:var(--rod)}
+  .pleier .navn{flex:1;min-width:0}
+  .pleier .navn small{display:block;font-size:.68rem}
+  label.amf-t{font-size:1rem;cursor:pointer;user-select:none;display:flex;align-items:center;gap:3px}
+  label.amf-t input{accent-color:var(--rod);cursor:pointer;width:15px;height:15px}
+  label.amf-t .lyn{filter:grayscale(1);opacity:.5}
+  label.amf-t input:checked ~ .lyn{filter:none;opacity:1}
+
+  /* ---------- kapasitetsbar ---------- */
+  .kapbar-omr{padding:14px 14px 10px}
+  .kapbar{position:relative;height:34px;background:#0a1512;border-radius:4px;display:flex;gap:2px;padding:2px}
+  .kapbar .seg{
+    height:100%;border-radius:3px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:.78rem;font-weight:700;color:#08120e;min-width:0;overflow:hidden;
+  }
+  .seg.pleier{background:var(--k-pleier)}
+  .seg.amf{background:repeating-linear-gradient(45deg,var(--k-amf),var(--k-amf) 6px,#c73a28 6px,#c73a28 12px)}
+  .seg.vikar{background:var(--k-vikar)}
+  .seg.gata{background:var(--k-gata)}
+  .kapbar .behov{
+    position:absolute;top:-7px;bottom:-7px;width:0;border-left:2px dashed var(--gul);
+  }
+  .behov-lapp{position:absolute;top:-26px;transform:translateX(-50%);font-family:var(--mono);font-size:.72rem;color:var(--gul);white-space:nowrap}
+  .kaplegende{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:.72rem;color:var(--dus)}
+  .kaplegende span{display:inline-flex;align-items:center;gap:5px}
+  .prikk{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .kap-dom{font-family:var(--mono);font-size:.8rem;margin-top:10px}
+  .kap-dom.ok{color:var(--gronn)} .kap-dom.faresone{color:var(--gul)} .kap-dom.krise{color:var(--rod)}
+
+  /* ---------- tiltak ---------- */
+  .rad{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--linje)}
+  .rad:last-child{border-bottom:none}
+  .rad .info{font-size:.85rem;min-width:0}
+  .rad .info small{display:block;font-size:.72rem}
+  .pris{font-family:var(--mono);font-size:.76rem;color:var(--gul);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+  /* ---------- post-it ---------- */
+  .postit{
+    background:var(--gul);color:#3a2f04;font-family:"Segoe Print","Comic Sans MS",cursive;
+    font-size:.8rem;line-height:1.35;padding:12px 14px;max-width:250px;
+    transform:rotate(-1.6deg);box-shadow:3px 4px 0 rgba(0,0,0,.35);margin:14px auto 4px;
+  }
+
+  /* ---------- natten: sengekart ---------- */
+  .nattopp{display:flex;align-items:center;gap:14px;padding:12px 14px 4px}
+  .klokke{font-family:var(--mono);font-size:1.7rem;font-weight:700;color:var(--gronn);font-variant-numeric:tabular-nums}
+  .nattbar{flex:1;height:8px;background:#0a1512;border-radius:4px;overflow:hidden}
+  .nattbar i{display:block;height:100%;width:0;background:var(--gronn-mork);border-right:2px solid var(--gronn)}
+  #senger{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px}
+  .seng{
+    width:30px;height:30px;border-radius:4px;border:1.5px dashed var(--linje);
+    display:flex;align-items:center;justify-content:center;
+    font-size:.85rem;font-weight:700;color:#08120e;
+  }
+  .seng.venter{border:1.5px solid var(--gul);color:var(--gul);animation:pulse 1.4s infinite}
+  .seng.ok{border-color:var(--gronn);background:var(--gronn)}
+  .seng.avvik{border-color:var(--oransje);background:var(--oransje)}
+  .seng.alvorlig{border-color:var(--rod);background:var(--rod);color:#fff}
+  .senglegende{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 14px 12px;font-size:.72rem;color:var(--dus)}
+  .senglegende span{display:inline-flex;align-items:center;gap:5px}
+
+  #logg{
+    font-family:var(--mono);font-size:.8rem;line-height:1.6;padding:10px 14px;
+    height:150px;overflow-y:auto;background:#0a1512;
+  }
+  #logg .l{display:block}
+  #logg .l .t{color:var(--dus)}
+  #logg .l.sys{color:var(--dus);font-style:italic}
+  #logg .l.penger{color:var(--gul)}
+  #logg .l.avvik{color:var(--oransje)}
+  #logg .l.alvorlig{color:var(--rod);font-weight:700}
+  #logg .l.bra{color:var(--gronn)}
+  .loggknapper{display:flex;gap:10px;padding:12px 14px}
+
+  /* ---------- rapport ---------- */
+  .fliser{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+  @media (max-width:640px){.fliser{grid-template-columns:1fr}}
+  .flis{border:1px solid var(--linje);border-radius:4px;background:var(--panel);padding:14px 16px}
+  .flis .fl-lbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:var(--dus)}
+  .flis .fl-tall{font-family:var(--mono);font-size:1.9rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+  .flis .fl-tall.pluss{color:var(--gronn)} .flis .fl-tall.minus{color:var(--rod)}
+  .flis .fl-sub{font-size:.74rem;color:var(--dus)}
+  .okbar-rad{display:grid;grid-template-columns:70px 1fr 92px;gap:10px;align-items:center;margin:7px 0;font-size:.8rem}
+  .okbar{height:16px;background:#0a1512;border-radius:3px;overflow:hidden}
+  .okbar i{display:block;height:100%;border-radius:3px}
+  .okbar .inn-f{background:var(--gronn)} .okbar .ut-f{background:var(--rod)}
+  .okbar-rad .verdi{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+  .spark{width:100%;height:64px;display:block}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:.78rem;padding:4px 10px;border-radius:12px;background:#3d211d;color:#ffb0a4}
+  .avis{
+    border:1px solid var(--linje);background:#0a1512;border-left:6px solid var(--gul);
+    padding:10px 14px;margin-bottom:14px;font-size:.86rem;
+  }
+  .avis b{color:var(--gul);font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;display:block}
+  table.rapp{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:.84rem}
+  table.rapp td{padding:4px;border-bottom:1px dashed var(--linje)}
+  table.rapp td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .pluss{color:var(--gronn)} .minus{color:var(--rod)}
+  details{padding:0 14px 12px}
+  details summary{cursor:pointer;font-size:.78rem;color:var(--dus);padding:4px 0}
+
+  /* ---------- intro / slutt ---------- */
+  .fullskjerm{max-width:620px;margin:5vh auto 0;text-align:center}
+  .fullskjerm h1{font-size:clamp(2.6rem,8vw,4.2rem);font-weight:900;letter-spacing:.14em;color:#fff;text-transform:uppercase}
+  .fullskjerm h1 span{color:var(--gronn)}
+  .fullskjerm .under{color:var(--dus);font-family:var(--mono);margin-bottom:22px;font-size:.85rem}
+  .lysror{
+    height:5px;max-width:620px;margin:0 auto 26px;border-radius:3px;
+    background:linear-gradient(90deg,transparent,#dcffe018 15%,#dcffe05e 50%,#dcffe018 85%,transparent);
+    box-shadow:0 0 24px 4px #b8ffd01c;
+  }
+  .punkt{display:flex;align-items:center;gap:14px;text-align:left;font-size:.95rem;padding:10px 0;border-bottom:1px dashed var(--linje)}
+  .punkt:last-of-type{border-bottom:none}
+  .punkt .ikon{font-size:1.5rem;flex:none;width:40px;text-align:center}
+  .slutt-stor{font-size:1.15rem;color:var(--rod);font-weight:700;margin:10px 0}
+</style>
+
+<div id="app"></div>
+
+<script>
+"use strict";
+/* ================= SYKTHUS – Nattvaktsimulator ================= */
+
+const NAVN = ["Bente","Gerd","Solveig","Kjell-Arne","Wenche","Odd-Einar","Randi","Turid","May-Britt","Åse"];
+const GATENAVN = ["Roger fra parkeringen","Kenneth (Rogers kompis)","«Doktor» Tommy","Frank, tidl. dørvakt","Lisbeth fra kiosken","Mannen med hunden"];
+const SYKEGRUNNER = ["vond rygg","utbrenthet","møtte taskforcen","influensa (ekte)","mistet troen","«krasjlanding»","allergisk mot ordet «synergi»"];
+
+const TASKFORCE_EVENTS = [
+  "Taskforcen har hengt opp plakat: «Endring starter med DEG».",
+  "Taskforcen: 47-siders rapport. Konklusjon: trenger ny rapport.",
+  "PowerPoint på pauserommet kl. 03:15. Oppmøte: 0.",
+  "«Nattevakt» heter nå «nokturn ressursallokering».",
+  "Taskforcen etterlyser «lavthengende frukt». Fruktkurven ble kuttet i fjor."
+];
+const DRIFT_EVENTS = [
+  {txt:"Helseplattformen er nede. Igjen.",kost:0},
+  {txt:"Printeren har tatt fyr.",kost:4000},
+  {txt:"Kaffemaskinen krever egen app. Ingen har appen.",kost:0},
+  {txt:"Heisen står. Portør Ragnar krever tillegg.",kost:2500},
+  {txt:"IT: passordet ditt utløp kl. 02:00.",kost:0},
+  {txt:"Alarmen piper på rom 4. Rom 4 er tomt.",kost:0},
+  {txt:"Nye hansker levert. De smelter.",kost:2000}
+];
+const VIKAR_EVENTS = [
+  "Vikaren leter etter «hovedlysbryteren».",
+  "Vikaren har låst seg inne på skyllerommet.",
+  "Vikaren journalfører på svensk."
+];
+const AMF_EVENTS = [
+  "{n} har vasket taket.",
+  "{n} journalførte neste uke. I forkant.",
+  "{n} sorterte pasientene alfabetisk. Fysisk.",
+  "{n} løper. Ingen vet hvor."
+];
+const AMF_ALVORLIG = "{n} ga medisin i rekordfart. Til feil pasienter.";
+const GATE_EVENTS = [
+  "{n} deler ut Paracet på magefølelse.",
+  "{n}: «Prøvd å restarte kroppen?»",
+  "{n} tar Vipps for ekstra pute."
+];
+const GATE_ALVORLIG = "{n} koblet ut «den pipete maskinen».";
+const SENG_AVVIK = ["ventet 3 t på smertestillende.","fikk naboens middag.","ringesnora besvart med rop.","fikk feil pille. «Følte seg fin.»"];
+const SENG_ALVORLIG = ["uten tilsyn i 5 timer.","feilmedisinert. Ser ting.","skrev ut seg selv. Usett.","fall. Snora var «utkoblet av taskforcen»."];
+const KUTT_AVISER = [
+  "Staten kutter {p} %: «Effektivisering er den nye omsorgen.»",
+  "Kutt på {p} %. Ministeren: «Løp litt fortere.»",
+  "{p} % kutt. Pengene går til en helseapp som ikke virker.",
+  "{p} % kutt. Departementet sender en oppmuntrende e-post.",
+  "{p} % kutt. Nytt utvalg skal utrede utvalg."
+];
+const POSTIT_TIPS = [
+  "Avvik er bare tilbakemeldinger med skjema.",
+  "Kaffe er billigere enn vikarbyrå.",
+  "⚡-folk er raske. For raske?",
+  "Roger har «nesten» førstehjelpskurs.",
+  "10 røde ruter = Helsetilsynet."
+];
+const AVBESTILL_SVAR = [
+  {txt:"Styringsgruppen møtes om 6 mnd. Gebyr: 5 000 kr.",kost:5000},
+  {txt:"Klagen gikk til taskforcen selv. «Tenk positivt.» Gebyr: 5 000 kr.",kost:5000},
+  {txt:"Vedtak: NY taskforce skal evaluere den gamle. Du betaler begge.",kost:0,nyTaskforce:true},
+  {txt:"Taskforce 2: «Taskforce 1 gjør en viktig jobb.» Gebyr: 8 000 kr.",kost:8000}
+];
+
+/* ---------------- verktøy ---------------- */
+const $ = s => document.querySelector(s);
+const rnd = n => Math.floor(Math.random()*n);
+const velg = a => a[rnd(a.length)];
+const kr = n => Math.round(n).toLocaleString("nb-NO") + " kr";
+const kl = min => {
+  const t = (23*60 + min) % (24*60);
+  return String(Math.floor(t/60)).padStart(2,"0") + ":" + String(t%60).padStart(2,"0");
+};
+const NATTLENGDE = 480;
+
+let S = null;
+let nattTimer = null;
+
+function nyttSpill(){
+  S = {
+    natt:1, penger:250000, poeng:0, alvorlige:0, mindre:0, behandletTotalt:0,
+    refusjon:3000, taskforceKost:25000, taskforcer:1, avbestillForsok:0,
+    ansatte: NAVN.slice(0,6).map(n => ({navn:n, status:"frisk", sykIgjen:0, amf:false})),
+    vikarer:0, gatefolk:0, kaffe:false, avis:null,
+    hist:[250000]
+  };
+  visPlan();
+}
+
+/* ---------------- topplinje ---------------- */
+function toppHTML(){
+  let ruter = "";
+  for(let i=0;i<10;i++) ruter += `<span class="rute ${i<S.alvorlige?"full":""}"></span>`;
+  return `<header class="topp">
+    <div class="logo">Sykthus</div>
+    <div class="stat">Natt <b>${S.natt}</b></div>
+    <div class="stat">💰 <b>${kr(S.penger)}</b></div>
+    <div class="stat">★ <span class="poeng">${S.poeng}</span></div>
+    <div class="maaler"><span class="lbl">Avvik</span>${ruter}</div>
+  </header>`;
+}
+
+/* ---------------- kapasitet ---------------- */
+function paaVakt(){ return S.ansatte.filter(a => a.status !== "sykemeldt"); }
+function grupper(){
+  const vanlig = paaVakt().filter(a=>!a.amf);
+  const amf = paaVakt().filter(a=>a.amf);
+  return [
+    {kl:"pleier", navn:"Sykepleier", kap: vanlig.reduce((s,a)=>s+(a.status==="sliten"?3:4),0), ant:vanlig.length},
+    {kl:"amf",    navn:"Oppgradert ⚡", kap: amf.length*8, ant:amf.length},
+    {kl:"vikar",  navn:"Vikar", kap: S.vikarer*3, ant:S.vikarer},
+    {kl:"gata",   navn:"Fra gata", kap: S.gatefolk*1, ant:S.gatefolk}
+  ];
+}
+function kapasitet(){ return grupper().reduce((s,g)=>s+g.kap,0); }
+function forventetPasienter(){ return 14 + S.natt*5; }
+function nattKostnader(){
+  return {
+    lonn: paaVakt().length*6000,
+    amf: S.ansatte.filter(a=>a.amf && a.status!=="sykemeldt").length*1500,
+    vikar: S.vikarer*18000,
+    gate: S.gatefolk*2000,
+    taskforce: S.taskforceKost*S.taskforcer,
+    kaffe: S.kaffe?1200:0
+  };
+}
+
+/* ================= FASE 1: KVELDSMØTE ================= */
+function visPlan(){
+  const k = nattKostnader();
+  const utgifter = k.lonn+k.amf+k.vikar+k.gate+k.taskforce+k.kaffe;
+  const kap = kapasitet(), pas = forventetPasienter();
+  const kl2 = kap >= pas ? "ok" : (kap >= pas*0.75 ? "faresone" : "krise");
+  const dom = kap >= pas ? "Dette kan faktisk gå. Mistenkelig."
+    : kap >= pas*0.75 ? "Stramt. Noen kommer til å vente. Lenge."
+    : "Dette går galt. Spørsmålet er hvor galt.";
+
+  // kapasitetsbar
+  const skala = Math.max(kap, pas) || 1;
+  const seg = grupper().filter(g=>g.kap>0).map(g =>
+    `<div class="seg ${g.kl}" style="width:${g.kap/skala*100}%">${g.kap}</div>`).join("");
+  const behovX = Math.min(100, pas/skala*100);
+
+  const stab = S.ansatte.map((a,i) => {
+    const syk = a.status==="sykemeldt";
+    const dot = syk?"syk":a.status;
+    const sub = syk ? `sykemeldt · ${a.sykIgjen} n.` : a.status;
+    return `<div class="pleier ${syk?"borte":""}">
+      <span class="dot ${dot}"></span>
+      <span class="navn">${a.navn}<small>${sub}</small></span>
+      ${syk?"":`<label class="amf-t" title="Oppgradering: kapasitet 4→8. Risiko: alt.">
+        <input type="checkbox" data-amf="${i}" ${a.amf?"checked":""}><span class="lyn">⚡</span></label>`}
+    </div>`;
+  }).join("");
+
+  $("#app").innerHTML = toppHTML() + `
+  ${S.avis ? `<div class="avis"><b>NTB · i natt</b>${S.avis}</div>` : ""}
+  <div class="kolonner">
+    <div>
+      <div class="panel">
+        <div class="skilt">Bemanning <span class="hint">⚡ = dobbel fart, egen risiko</span></div>
+        <div class="inn"><div class="stab">${stab}</div></div>
+        <div class="kapbar-omr">
+          <div class="kapbar" style="margin-top:20px">
+            ${seg || '<div style="color:var(--dus);font-size:.75rem;padding:6px 10px">Ingen på vakt …</div>'}
+            <div class="behov" style="left:${behovX}%"><span class="behov-lapp">~${pas} pasienter</span></div>
+          </div>
+          <div class="kaplegende">
+            <span><i class="prikk" style="background:var(--k-pleier)"></i>Sykepleier</span>
+            <span><i class="prikk" style="background:repeating-linear-gradient(45deg,var(--k-amf),var(--k-amf) 3px,#c73a28 3px,#c73a28 6px)"></i>Oppgradert ⚡</span>
+            <span><i class="prikk" style="background:var(--k-vikar)"></i>Vikar</span>
+            <span><i class="prikk" style="background:var(--k-gata)"></i>Fra gata</span>
+          </div>
+          <div class="kap-dom ${kl2}">Kapasitet ${kap} av ~${pas} · ${dom}</div>
+        </div>
+      </div>
+      <div class="postit" id="postit">${velg(POSTIT_TIPS)}</div>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="skilt">Tiltak</div>
+        <div class="inn">
+          <div class="rad">
+            <div class="info">🚕 Vikar fra byrå<small>Kapasitet 3. Finner ikke fram.</small></div>
+            <div class="pm"><button data-pm="vikarer,-1">−</button><span class="ant">${S.vikarer}</span><button data-pm="vikarer,1">+</button></div>
+            <span class="pris">18 000 kr</span>
+          </div>
+          <div class="rad">
+            <div class="info">🧢 Ansett fra gata<small>Kapasitet 1. Høy risiko.</small></div>
+            <div class="pm"><button data-pm="gatefolk,-1">−</button><span class="ant">${S.gatefolk}</span><button data-pm="gatefolk,1">+</button></div>
+            <span class="pris">2 000 kr</span>
+          </div>
+          <div class="rad">
+            <div class="info">☕ Skikkelig kaffe<small>Mindre sykefravær i natt.</small></div>
+            <button data-kaffe="1">${S.kaffe ? "✓ Bestilt" : "Bestill"}</button>
+            <span class="pris">1 200 kr</span>
+          </div>
+          <div class="rad">
+            <div class="info">🩺 Ansett sykepleier<small>Ansettelsesstopp (staten).</small></div>
+            <button disabled>Ansett</button>
+            <span class="pris">—</span>
+          </div>
+          <div class="rad">
+            <div class="info">📊 Taskforce ×${S.taskforcer}<small>Obligatorisk. Effektiviserer ingenting.</small></div>
+            <button class="fare" data-avbestill="1">Avbestill?</button>
+            <span class="pris">${kr(S.taskforceKost*S.taskforcer)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="inn" style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.9rem">
+          <span>Utgifter i natt: <span class="minus">−${kr(utgifter)}</span></span>
+          <span>Refusjon: <span class="pluss">+${kr(S.refusjon)}/pas.</span></span>
+        </div>
+      </div>
+      <button class="primar" id="startNatt">Start nattevakten →</button>
+    </div>
+  </div>`;
+
+  document.querySelectorAll("[data-amf]").forEach(el => el.addEventListener("change", e => {
+    S.ansatte[+e.target.dataset.amf].amf = e.target.checked;
+    visPlan();
+  }));
+  document.querySelectorAll("[data-pm]").forEach(el => el.addEventListener("click", e => {
+    const [felt,d] = e.currentTarget.dataset.pm.split(",");
+    S[felt] = Math.max(0, Math.min(8, S[felt]+ +d));
+    visPlan();
+  }));
+  document.querySelector("[data-kaffe]").addEventListener("click", () => { S.kaffe = !S.kaffe; visPlan(); });
+  document.querySelector("[data-avbestill]").addEventListener("click", () => {
+    const svar = AVBESTILL_SVAR[Math.min(S.avbestillForsok, AVBESTILL_SVAR.length-1)];
+    S.avbestillForsok++;
+    S.penger -= svar.kost;
+    if(svar.nyTaskforce) S.taskforcer++;
+    visPlan();
+    $("#postit").textContent = svar.txt;
+  });
+  $("#startNatt").addEventListener("click", startNatt);
+}
+
+/* ================= FASE 2: NATTEN ================= */
+function simulerNatt(){
+  const vakt = paaVakt();
+  const kap = kapasitet();
+  const antall = Math.max(4, forventetPasienter() + rnd(7) - 3);
+  const behandlet = Math.min(antall, kap);
+
+  // pasient-skjebner
+  const pasienter = [];
+  for(let i=0;i<antall;i++) pasienter.push({arr: 10+rnd(420), utfall:"venter", tid:0});
+  const idx = pasienter.map((_,i)=>i).sort(()=>Math.random()-0.5);
+  let nyeAlvorlige = 0, nyeMindre = 0;
+  idx.forEach((pi,j) => {
+    const p = pasienter[pi];
+    if(j < behandlet){ p.utfall="ok"; p.tid = p.arr + 25 + rnd(70); }
+    else {
+      const sjanseAlv = 0.14 + S.natt*0.015;
+      if(Math.random() < sjanseAlv){ p.utfall="alvorlig"; p.tid = p.arr + 50 + rnd(140); nyeAlvorlige++; }
+      else if(Math.random() < 0.7){ p.utfall="avvik"; p.tid = p.arr + 50 + rnd(140); nyeMindre++; }
+      else { p.utfall="venter"; p.tid = 999; }
+    }
+  });
+
+  // hendelser (logg + senge-oppdateringer), sorteres på tid
+  const ev = [];
+  const logg = (min,txt,cls="hendelse") => ev.push({min,txt,cls});
+  const T = () => 20 + rnd(440);
+
+  logg(0, `På vakt: ${vakt.map(a=>a.navn+(a.amf?" ⚡":"")).join(", ")}${S.vikarer?` + ${S.vikarer} vikar`:""}${S.gatefolk?` + ${S.gatefolk} fra gata`:""}.`, "sys");
+  logg(4, "Dagvakta: «Alt er fint.» De løper mot utgangen.", "sys");
+  if(S.kaffe) logg(11, "Skikkelig kaffe. Noen gråter av glede.", "bra");
+
+  pasienter.forEach((p,i) => {
+    ev.push({min:p.arr, seng:i, st:"venter"});
+    if(p.utfall==="ok") ev.push({min:p.tid, seng:i, st:"ok"});
+    if(p.utfall==="avvik") ev.push({min:p.tid, seng:i, st:"avvik", txt:`Seng ${i+1}: ${velg(SENG_AVVIK)}`, cls:"avvik"});
+    if(p.utfall==="alvorlig") ev.push({min:p.tid, seng:i, st:"alvorlig", txt:`Seng ${i+1}: ${velg(SENG_ALVORLIG)}`, cls:"alvorlig"});
+  });
+
+  let ekstraKost = 0;
+  for(let j=0; j < 1 + rnd(2) + (S.taskforcer-1); j++) logg(T(), velg(TASKFORCE_EVENTS));
+  for(let j=0; j < 2 + Math.min(2, Math.floor(S.natt/3)); j++){
+    const d = velg(DRIFT_EVENTS);
+    ekstraKost += d.kost;
+    logg(T(), d.txt + (d.kost?` (−${kr(d.kost)})`:""), d.kost?"penger":"hendelse");
+  }
+  for(let j=0;j<S.vikarer;j++) if(Math.random()<0.6) logg(T(), velg(VIKAR_EVENTS));
+  for(let j=0;j<S.gatefolk;j++){
+    const n = GATENAVN[j % GATENAVN.length];
+    if(Math.random()<0.7) logg(T(), velg(GATE_EVENTS).replace("{n}",n));
+    if(Math.random()<0.22){ nyeAlvorlige++; ev.push({min:T(), st:"alvorlig", txt:GATE_ALVORLIG.replace("{n}",n), cls:"alvorlig"}); }
+  }
+  for(const a of vakt.filter(a=>a.amf)){
+    logg(T(), velg(AMF_EVENTS).replace("{n}",a.navn));
+    if(Math.random()<0.15){ nyeAlvorlige++; ev.push({min:T(), st:"alvorlig", txt:AMF_ALVORLIG.replace("{n}",a.navn), cls:"alvorlig"}); }
+  }
+  if(behandlet >= antall) logg(452, "Alle fikk hjelp. Det blir spørsmål om dette.", "bra");
+  logg(NATTLENGDE, "Dagvakta kommer. De sier ingenting.", "sys");
+
+  ev.sort((a,b)=>a.min-b.min);
+  return {antall, behandlet, ubehandlet: antall-behandlet, nyeAlvorlige, nyeMindre, ekstraKost, ev};
+}
+
+function startNatt(){
+  const res = simulerNatt();
+  S.sisteResultat = res;
+
+  const senger = Array.from({length:res.antall}, () => `<div class="seng"></div>`).join("");
+  $("#app").innerHTML = toppHTML() + `
+  <div class="panel">
+    <div class="skilt">Avdelingen – natt ${S.natt}</div>
+    <div class="nattopp">
+      <span class="klokke" id="klokke">23:00</span>
+      <div class="nattbar"><i id="nattbar"></i></div>
+      <span style="font-family:var(--mono);font-size:.8rem;color:var(--dus)">07:00</span>
+    </div>
+    <div id="senger">${senger}</div>
+    <div class="senglegende">
+      <span><i class="prikk" style="border:1.5px solid var(--gul);background:none"></i>venter</span>
+      <span><i class="prikk" style="background:var(--gronn)"></i>behandlet</span>
+      <span><i class="prikk" style="background:var(--oransje)"></i>avvik</span>
+      <span><i class="prikk" style="background:var(--rod)"></i>alvorlig avvik</span>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="skilt">Nattlogg</div>
+    <div id="logg"></div>
+    <div class="loggknapper">
+      <button id="fart">⏩ Dobbel fart</button>
+      <button id="spol">Spol til morgenen</button>
+      <button id="tilRapport" style="display:none" class="primar">Morgenrapport →</button>
+    </div>
+  </div>`;
+
+  const sengEl = document.querySelectorAll("#senger .seng");
+  const loggEl = $("#logg");
+  const SYMB = {venter:"·", ok:"✓", avvik:"!", alvorlig:"⚠"};
+  let klokkeMin = 0, i = 0, fart = 1, stoppet = false;
+
+  const kjor = e => {
+    if(e.seng !== undefined && sengEl[e.seng]){
+      sengEl[e.seng].className = "seng " + e.st;
+      sengEl[e.seng].textContent = SYMB[e.st];
+    }
+    if(e.txt){
+      const sp = document.createElement("span");
+      sp.className = "l " + e.cls;
+      sp.innerHTML = `<span class="t">${kl(e.min)}</span>  ${e.txt}`;
+      loggEl.appendChild(sp);
+      loggEl.scrollTop = loggEl.scrollHeight;
+    }
+    if(e.cls === "alvorlig"){
+      S.alvorlige++;
+      document.querySelectorAll(".rute").forEach((r,x) => r.classList.toggle("full", x < S.alvorlige));
+    }
+  };
+  const ferdig = () => {
+    clearInterval(nattTimer);
+    stoppet = true;
+    $("#fart").style.display = "none";
+    $("#spol").style.display = "none";
+    $("#tilRapport").style.display = "block";
+    if(S.alvorlige >= 10){
+      S.alvorlige = 10;
+      kjor({min:klokkeMin, txt:"HELSETILSYNET ER I RESEPSJONEN.", cls:"sys"});
+      $("#tilRapport").textContent = "Det banker på døra …";
+    }
+  };
+  const tikk = dMin => {
+    klokkeMin = Math.min(NATTLENGDE, klokkeMin + dMin);
+    while(i < res.ev.length && res.ev[i].min <= klokkeMin){
+      kjor(res.ev[i++]);
+      if(S.alvorlige >= 10){ ferdig(); return; }
+    }
+    $("#klokke").textContent = kl(klokkeMin);
+    $("#nattbar").style.width = (klokkeMin/NATTLENGDE*100) + "%";
+    if(klokkeMin >= NATTLENGDE) ferdig();
+  };
+  nattTimer = setInterval(() => tikk(4*fart), 80);
+
+  $("#fart").addEventListener("click", () => { fart = fart===1?2:1; $("#fart").textContent = fart===2?"▶ Vanlig fart":"⏩ Dobbel fart"; });
+  $("#spol").addEventListener("click", () => { while(!stoppet && klokkeMin < NATTLENGDE) tikk(NATTLENGDE); });
+  $("#tilRapport").addEventListener("click", () => S.alvorlige >= 10 ? gameOver("tilsyn") : visRapport());
+}
+
+/* ================= FASE 3: MORGENRAPPORT ================= */
+function visRapport(){
+  const r = S.sisteResultat;
+  const k = nattKostnader();
+
+  const inntekt = r.behandlet * S.refusjon;
+  const utgifter = k.lonn + k.amf + k.vikar + k.gate + k.taskforce + k.kaffe + r.ekstraKost;
+  const rente = S.penger < 0 ? Math.round(Math.abs(S.penger)*0.15) : 0;
+  const netto = inntekt - utgifter - rente;
+  S.penger += netto;
+  S.hist.push(S.penger);
+
+  const dPoeng = r.behandlet - r.nyeMindre*2 - r.nyeAlvorlige*10;
+  S.poeng += dPoeng;
+  S.mindre += r.nyeMindre;
+  S.behandletTotalt += r.behandlet;
+
+  const nyeSyke = [];
+  for(const a of S.ansatte){
+    if(a.status === "sykemeldt"){
+      if(--a.sykIgjen <= 0){ a.status="sliten"; a.sykIgjen=0; }
+      continue;
+    }
+    const sjanse = 0.08 + S.natt*0.015 + (a.status==="sliten"?0.08:0) + (a.amf?0.35:0) - (S.kaffe?0.06:0);
+    if(Math.random() < sjanse){
+      a.status="sykemeldt"; a.sykIgjen=2+rnd(2); a.amf=false;
+      nyeSyke.push(`${a.navn} · ${velg(SYKEGRUNNER)}`);
+    } else if(a.amf){ a.status="sliten"; a.amf=false; }
+    else if(a.status==="sliten" && Math.random()<0.5) a.status="frisk";
+    else if(Math.random()<0.3) a.status="sliten";
+  }
+  S.kaffe = false;
+
+  if(S.penger < -150000){ gameOver("konkurs"); return; }
+
+  const kutt = 6 + rnd(5);
+  S.refusjon = Math.round(S.refusjon*(1-kutt/100));
+  S.taskforceKost = Math.round(S.taskforceKost*1.18);
+  S.avis = velg(KUTT_AVISER).replace("{p}", kutt);
+
+  // sparkline
+  const H = S.hist, W = 560, HH = 64, P = 6;
+  const mn = Math.min(0,...H), mx = Math.max(...H);
+  const X = i => P + i*(W-2*P)/Math.max(1,H.length-1);
+  const Y = v => HH-P - (v-mn)/((mx-mn)||1)*(HH-2*P);
+  const pts = H.map((v,i)=>`${X(i)},${Y(v)}`).join(" ");
+  const nullY = Y(0);
+  const spark = `<svg class="spark" viewBox="0 0 ${W} ${HH}" preserveAspectRatio="none" role="img" aria-label="Kassebeholdning per natt">
+    ${mn<0?`<line x1="${P}" y1="${nullY}" x2="${W-P}" y2="${nullY}" stroke="var(--linje)" stroke-dasharray="4 4" stroke-width="1"/>`:""}
+    <polyline points="${pts}" fill="none" stroke="${S.penger>=0?"var(--gronn)":"var(--rod)"}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <circle cx="${X(H.length-1)}" cy="${Y(S.penger)}" r="4" fill="${S.penger>=0?"var(--gronn)":"var(--rod)"}"/>
+  </svg>`;
+
+  const maks = Math.max(inntekt, utgifter) || 1;
+  const rad = (t,v,neg) => `<tr><td>${t}</td><td class="${neg?"minus":"pluss"}">${neg?"−":"+"}${kr(Math.abs(v))}</td></tr>`;
+
+  $("#app").innerHTML = toppHTML() + `
+  <div class="fliser">
+    <div class="flis">
+      <div class="fl-lbl">Resultat natt ${S.natt}</div>
+      <div class="fl-tall ${netto>=0?"pluss":"minus"}">${netto>=0?"+":"−"}${kr(Math.abs(netto))}</div>
+      <div class="fl-sub">${r.behandlet} av ${r.antall} pasienter behandlet</div>
+    </div>
+    <div class="flis">
+      <div class="fl-lbl">Poeng</div>
+      <div class="fl-tall ${dPoeng>=0?"pluss":"minus"}">${dPoeng>=0?"+":""}${dPoeng}</div>
+      <div class="fl-sub">+1/pasient · −2/avvik · −10/alvorlig</div>
+    </div>
+    <div class="flis">
+      <div class="fl-lbl">Avvik i natt</div>
+      <div class="fl-tall ${r.nyeAlvorlige?"minus":""}">${r.nyeAlvorlige} <span style="font-size:1rem">alvorlige</span></div>
+      <div class="fl-sub">${r.nyeMindre} mindre avvik</div>
+    </div>
+  </div>
+  <div class="kolonner">
+    <div>
+      <div class="panel">
+        <div class="skilt">Økonomi</div>
+        <div class="inn">
+          <div class="okbar-rad"><span>Inntekt</span><div class="okbar"><i class="inn-f" style="width:${inntekt/maks*100}%"></i></div><span class="verdi pluss">+${kr(inntekt)}</span></div>
+          <div class="okbar-rad"><span>Utgifter</span><div class="okbar"><i class="ut-f" style="width:${(utgifter+rente)/maks*100}%"></i></div><span class="verdi minus">−${kr(utgifter+rente)}</span></div>
+        </div>
+        <details>
+          <summary>Vis hele regnskapet</summary>
+          <table class="rapp">
+            ${rad("ISF-refusjon", inntekt)}
+            ${rad("Lønn", k.lonn,1)}
+            ${k.amf?rad("«Oppgradering»",k.amf,1):""}
+            ${k.vikar?rad("Vikarbyrå",k.vikar,1):""}
+            ${k.gate?rad("Gatefolk",k.gate,1):""}
+            ${k.kaffe?rad("Kaffe",k.kaffe,1):""}
+            ${rad(`Taskforce ×${S.taskforcer}`,k.taskforce,1)}
+            ${r.ekstraKost?rad("Uforutsett",r.ekstraKost,1):""}
+            ${rente?rad("Rente (15 %)",rente,1):""}
+          </table>
+        </details>
+      </div>
+      <div class="panel">
+        <div class="skilt">Kassen, natt for natt</div>
+        <div class="inn">${spark}
+          <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.72rem;color:var(--dus)">
+            <span>start</span><span class="${S.penger>=0?"pluss":"minus"}" style="font-size:.85rem">${kr(S.penger)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="skilt">Sykemeldt i dag</div>
+        <div class="inn">
+          ${nyeSyke.length ? `<div class="chips">${nyeSyke.map(s=>`<span class="chip">🤒 ${s}</span>`).join("")}</div>`
+            : `<small>Ingen nye. Forsiktig optimisme.</small>`}
+        </div>
+      </div>
+      <div class="avis"><b>NTB · i morgentimene</b>${S.avis}</div>
+      <button class="primar" id="neste">Planlegg natt ${S.natt+1} →</button>
+    </div>
+  </div>`;
+
+  $("#neste").addEventListener("click", () => { S.natt++; visPlan(); });
+}
+
+/* ================= SLUTT ================= */
+function gameOver(type){
+  clearInterval(nattTimer);
+  let rekord = 0;
+  try{
+    rekord = +(localStorage.getItem("sykthus-rekord")||0);
+    if(S.natt > rekord){ rekord = S.natt; localStorage.setItem("sykthus-rekord", rekord); }
+  }catch(e){}
+
+  const tekst = type === "tilsyn"
+    ? `<p class="slutt-stor">Helsetilsynet har stengt avdelingen.</p>
+       <p>Du forfremmes – som tradisjonen tilsier – til direktoratet. Dobbel lønn, null pasienter.</p>`
+    : `<p class="slutt-stor">Konkurs.</p>
+       <p>Driften er outsourcet til McKinstein &amp; Døl. Taskforcen overlever. Selvfølgelig.</p>`;
+
+  $("#app").innerHTML = `
+  <div class="fullskjerm">
+    <h1>Vakta<span> er over</span></h1>
+    <div class="lysror"></div>
+    ${tekst}
+    <div class="fliser" style="margin-top:20px">
+      <div class="flis"><div class="fl-lbl">Netter</div><div class="fl-tall">${S.natt}</div><div class="fl-sub">rekord: ${rekord}</div></div>
+      <div class="flis"><div class="fl-lbl">Pasienter</div><div class="fl-tall pluss">${S.behandletTotalt}</div><div class="fl-sub">${S.mindre} mindre avvik</div></div>
+      <div class="flis"><div class="fl-lbl">Poeng</div><div class="fl-tall ${S.poeng>=0?"pluss":"minus"}">${S.poeng}</div><div class="fl-sub">kasse: ${kr(S.penger)}</div></div>
+    </div>
+    <button class="primar" id="restart" style="margin-top:16px">Ny vaktleder, samme kaos →</button>
+  </div>`;
+  $("#restart").addEventListener("click", nyttSpill);
+}
+
+/* ================= INTRO ================= */
+function intro(){
+  $("#app").innerHTML = `
+  <div class="fullskjerm">
+    <h1>Syk<span>thus</span></h1>
+    <div class="under">— nattvaktsimulator —</div>
+    <div class="lysror"></div>
+    <div class="punkt"><span class="ikon">🌙</span><span>Gjør grepene dine om kvelden. Natten går av seg selv.</span></div>
+    <div class="punkt"><span class="ikon">💸</span><span>Staten kutter hver morgen. Taskforcen fakturerer uansett.</span></div>
+    <div class="punkt"><span class="ikon">⚠️</span><span>10 alvorlige avvik → Helsetilsynet stenger.</span></div>
+    <button class="primar" id="start" style="margin-top:26px">Ta på deg vesten →</button>
+  </div>`;
+  $("#start").addEventListener("click", nyttSpill);
+}
+
+intro();
+</script>
+</body>
+</html>
