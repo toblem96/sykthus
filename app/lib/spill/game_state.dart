@@ -113,6 +113,18 @@ class GameState {
   /// mot at noen bruker natta på å veilede dem. Nullstilles av [nyKveld].
   int studenter = 0;
 
+  /// Pasienter AMK har dyttet på deg i kveld, oppå anslaget. Nullstilles av
+  /// [nyKveld].
+  int ekstraPasienter = 0;
+
+  /// Nabosykehuset er fornærmet: påslag som skal svi *neste* kveld. [nyKveld]
+  /// flytter den over i [aktivtPaaslag] og tømmer denne.
+  double vikarPaaslag = 0;
+
+  /// Fornærmelsen fra i går, slik den gjelder i kveld. Det er denne
+  /// [vikarPris] leser.
+  double aktivtPaaslag = 0;
+
   /// Midlertidig kapasitetstap i natt: papirkaos, en seng som er opptatt av en
   /// betalende pasient. Spiser av det grønne. Nullstilles av [nyKveld].
   int kapTrekk = 0;
@@ -202,14 +214,15 @@ class GameState {
   /// Antall pasienter svinger opp og ned fra natt til natt.
   static const _bolge = [0, 8, -4, 5, -6, 10, 1, -3, 7, -5];
   int forventetPasienter() =>
-      max(6, 12 + natt * 2 + _bolge[natt % _bolge.length]);
+      max(6, 12 + natt * 2 + _bolge[natt % _bolge.length]) + ekstraPasienter;
 
   /// Prisen per vikar i natt. Byrået tar seg betalt for din desperasjon.
   int vikarPris() {
     final behov = forventetPasienter();
     final mangel = (behov - egenKapasitet()).clamp(0, behov);
     final andel = behov == 0 ? 0.0 : mangel / behov;
-    final pris = vikarMin + (vikarMaks - vikarMin) * andel;
+    final pris =
+        (vikarMin + (vikarMaks - vikarMin) * andel) * (1 + aktivtPaaslag);
     return (pris / 500).round() * 500;
   }
 
@@ -220,6 +233,9 @@ class GameState {
     gatefolk = 0;
     studenter = 0;
     kapTrekk = 0;
+    ekstraPasienter = 0;
+    aktivtPaaslag = vikarPaaslag;
+    vikarPaaslag = 0;
     gataNavn = [];
     bok.clear();
     inngaende = penger;

@@ -54,4 +54,33 @@ void main() {
     s.kapTrekk = 999;
     expect(s.gronnKap(), 0);
   });
+
+  test('AMK legger pasienter på anslaget, og nyKveld rydder', () {
+    final s = GameState();
+    final f0 = s.forventetPasienter();
+    s.ekstraPasienter = 3;
+    expect(s.forventetPasienter(), f0 + 3);
+    s.nyKveld();
+    expect(s.forventetPasienter(), f0);
+  });
+
+  test('nabosykehuset straffer med påslag på vikarprisen neste kveld', () {
+    final s = GameState();
+    final p0 = s.vikarPris();
+
+    // Fornærmelsen skjer i kveld …
+    s.vikarPaaslag = 0.15;
+    expect(s.vikarPris(), p0, reason: 'påslaget gjelder først neste kveld');
+
+    // … og svir neste kveld, når nyKveld gjør det aktivt.
+    s.nyKveld();
+    expect(s.aktivtPaaslag, 0.15);
+    expect(s.vikarPaaslag, 0, reason: 'fornærmelsen er brukt opp');
+    expect(s.vikarPris(), greaterThan(p0));
+
+    // Kvelden etter er de over det.
+    s.nyKveld();
+    expect(s.aktivtPaaslag, 0);
+    expect(s.vikarPris(), p0);
+  });
 }
