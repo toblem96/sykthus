@@ -179,10 +179,16 @@ faktisk ansatt med `velg(s.paaVakt())`, aldri et hardkodet navn.
 | **VG spør om korridorpasienter** | Svar ærlig: «det går bra» −12, −10 000 | «Ingen kommentar»: «det går bra» +8, moral −4 | «Ønsket ikke å uttale seg»: «det går bra» +8, −10 000, moral −8 | `alvorlige > 0` |
 | **Nabosykehuset vil låne Bente** | Ja: +18 000, −4 kapasitet | Nei: moral +3, `vikarPaaslag` = 0.15 neste kveld | De ringer over hodet ditt: Bente drar, 0 kr | ≥3 på vakt |
 | **Tillitsvalgt krever nattillegg** | Ja: −8 000, moral +12 | Nei: moral −10 | −8 000 *og* moral −10 | natt ≥ 3 |
-| **«Kari» vil hjem med vondt i ryggen** | Send hjem: −4 kapasitet, moral +5 | Be henne stå natta: moral −6, sykemelding neste natt nesten sikker | Går uten å si fra: −4 og moral −6 | ≥1 på vakt |
+| **«Kari» vil hjem med vondt i ryggen** | Send hjem: −4 kapasitet, moral +5 | Be henne stå natta: moral −6, hun blir «sliten» — sykemeldingssjansen stiger 8 pp | Går uten å si fra: −4 og moral −6 | ≥1 på vakt |
 
 Journalsystemet får et oppdiktet navn, ikke et ekte produktnavn — satiren treffer like hardt, og
 appen skal selges på Play uten en navngitt leverandør i seg.
+
+**Justert 17. juli:** «Be henne stå natta» lovet opprinnelig at sykemelding neste natt var «nesten
+sikker». Det ville krevd et eget tvangsfelt på `Ansatt` — og nølingen måtte fått samme felt, ellers
+ville det å ignorere blitt billigere enn å be henne stå. Spec-en er senket til det koden gjør:
+hun blir «sliten», og sykemeldingssjansen stiger 8 pp. Føles valget for billig på telefonen, bygger
+vi tvangen etterpå.
 
 **Rettet 17. juli, etter kodegjennomgang:** de opprinnelige utfallene for privat pasient og pressen
 brøt regelen om at nøling koster mest. Å ignorere privat pasient var *billigere i kroner* enn å si
