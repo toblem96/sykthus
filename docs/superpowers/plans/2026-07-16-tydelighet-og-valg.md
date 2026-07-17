@@ -1303,13 +1303,24 @@ Legg til i `kapasitet_test.dart`:
     expect(s.forventetPasienter(), f0);
   });
 
-  test('nabosykehuset straffer med påslag på vikarprisen', () {
+  test('nabosykehuset straffer med påslag på vikarprisen neste kveld', () {
     final s = GameState();
     final p0 = s.vikarPris();
+
+    // Fornærmelsen skjer i kveld …
     s.vikarPaaslag = 0.15;
-    expect(s.vikarPris(), greaterThan(p0));
+    expect(s.vikarPris(), p0, reason: 'påslaget gjelder først neste kveld');
+
+    // … og svir neste kveld, når nyKveld gjør det aktivt.
     s.nyKveld();
-    expect(s.vikarPris(), p0, reason: 'påslaget varer bare én kveld');
+    expect(s.aktivtPaaslag, 0.15);
+    expect(s.vikarPaaslag, 0, reason: 'fornærmelsen er brukt opp');
+    expect(s.vikarPris(), greaterThan(p0));
+
+    // Kvelden etter er de over det.
+    s.nyKveld();
+    expect(s.aktivtPaaslag, 0);
+    expect(s.vikarPris(), p0);
   });
 ```
 
@@ -1327,10 +1338,19 @@ I `GameState`, under `studenter`:
   /// [nyKveld].
   int ekstraPasienter = 0;
 
-  /// Nabosykehuset er fornærmet og napper vikarer foran nesa på deg: påslag på
-  /// børsprisen neste kveld. Brukes én kveld, så nullstilles den av [nyKveld].
+  /// Nabosykehuset er fornærmet: påslag som skal svi *neste* kveld. [nyKveld]
+  /// flytter den over i [aktivtPaaslag] og tømmer denne.
   double vikarPaaslag = 0;
+
+  /// Fornærmelsen fra i går, slik den gjelder i kveld. Det er denne
+  /// [vikarPris] leser.
+  double aktivtPaaslag = 0;
 ```
+
+To felt, ikke ett: `nyKveld()` kjører i `PlanScreen.initState` *før* børsen
+bygges. Setter avbruddet `vikarPaaslag` i kveld N og `nyKveld()` bare nullstilte
+det, ville påslaget vært borte før prisen ble lest i kveld N+1. Derfor flytter
+`nyKveld()` verdien over i stedet for å slette den.
 
 - [ ] **Step 4: Bruk dem**
 
@@ -1342,14 +1362,15 @@ I `GameState`, under `studenter`:
 I `vikarPris()`, bytt returlinja:
 
 ```dart
-    final pris = (vikarMin + (vikarMaks - vikarMin) * andel) * (1 + vikarPaaslag);
+    final pris = (vikarMin + (vikarMaks - vikarMin) * andel) * (1 + aktivtPaaslag);
     return (pris / 500).round() * 500;
 ```
 
-I `nyKveld()`:
+I `nyKveld()` — flytt påslaget over, ikke slett det:
 
 ```dart
     ekstraPasienter = 0;
+    aktivtPaaslag = vikarPaaslag;
     vikarPaaslag = 0;
 ```
 
@@ -1357,19 +1378,6 @@ I `nyKveld()`:
 
 Run: `cd /c/Users/toble/sykthus/app && /c/Users/toble/flutter/bin/flutter test test/kapasitet_test.dart`
 Expected: PASS.
-
-**Merk:** `vikarPaaslag` settes i kveld N og nullstilles av `nyKveld()` i kveld N+1 *før* børsen bygges. Rekkefølgen i `PlanScreen.initState` er `s.nyKveld()` og så `_spawn()`, så påslaget ville forsvunnet før prisen ble lest. Nabosykehus-avbruddet i Task 13 setter derfor påslaget, og `nyKveld` må lese det *før* den nullstiller. Løsning: `nyKveld()` flytter påslaget inn i en aktiv verdi:
-
-```dart
-  /// Påslaget nabosykehuset ga deg sist kveld, som gjelder i kveld.
-  double aktivtPaaslag = 0;
-```
-
-`nyKveld()`: `aktivtPaaslag = vikarPaaslag; vikarPaaslag = 0;`
-`vikarPris()` bruker `aktivtPaaslag`, ikke `vikarPaaslag`.
-Testen over må da settes opp med `s.vikarPaaslag = 0.15; s.nyKveld();` før
-`expect(s.vikarPris(), greaterThan(p0));`, og en ny `s.nyKveld()` skal fjerne det.
-Oppdater testen tilsvarende.
 
 - [ ] **Step 6: Commit**
 
