@@ -82,14 +82,6 @@ class Ansatt {
       this.urokkelig = false});
 }
 
-class Gruppe {
-  final String kl; // pleier | amf | lege | vikar | gata
-  final String navn;
-  final int kap;
-  final int ant;
-  const Gruppe(this.kl, this.navn, this.kap, this.ant);
-}
-
 class GameState {
   int natt = 1;
   int penger = 250000;
@@ -116,6 +108,15 @@ class GameState {
 
   int vikarer = 0;
   int gatefolk = 0;
+
+  /// Praksisstudenter i natt: +2 hver, og de er røde — de er lånt bort til deg
+  /// mot at noen bruker natta på å veilede dem. Nullstilles av [nyKveld].
+  int studenter = 0;
+
+  /// Midlertidig kapasitetstap i natt: papirkaos, en seng som er opptatt av en
+  /// betalende pasient. Spiser av det grønne. Nullstilles av [nyKveld].
+  int kapTrekk = 0;
+
   List<String> gataNavn = []; // navnene du faktisk ringte inn fra gata
 
   /// Nattens bok. Alt som koster eller gir penger havner her, og gjøres opp
@@ -161,27 +162,37 @@ class GameState {
       .where((a) => a.status != 'sykemeldt' && !a.sluttet && !a.paaKurs)
       .toList();
 
-  /// Kapasiteten du har uten å kjøpe deg ut av problemet — det er denne
-  /// vikarbyrået priser etter.
-  int egenKapasitet() => grupper()
-      .where((g) => g.kl != 'vikar' && g.kl != 'gata')
-      .fold(0, (s, g) => s + g.kap);
+  /// Grunnverdien til én pleier: sliten yter mindre.
+  int _grunn(Ansatt a) => a.status == 'sliten' ? 3 : 4;
 
-  List<Gruppe> grupper() {
-    final vakt = paaVakt();
-    final vanlig = vakt.where((a) => !a.amf).toList();
-    final amf = vakt.where((a) => a.amf).toList();
-    return [
-      Gruppe('pleier', 'Sykepleier',
-          vanlig.fold(0, (s, a) => s + (a.status == 'sliten' ? 3 : 4)), vanlig.length),
-      Gruppe('amf', 'Oppgradert ⚡', amf.length * 8, amf.length),
-      if (meta.har('fastlege')) const Gruppe('lege', 'Nattlege', 4, 1),
-      Gruppe('vikar', 'Vikar', vikarer * 3, vikarer),
-      Gruppe('gata', 'Fra gata', gatefolk * 1, gatefolk),
-    ];
+  /// Grønn kapasitet: det dine egne folk yter av seg selv, pluss nattlegen om
+  /// du har kjøpt en. [kapTrekk] spiser av denne — det er dine folk som blir
+  /// tatt av gulvet.
+  int gronnKap() {
+    var g = 0;
+    for (final a in paaVakt()) {
+      g += _grunn(a);
+    }
+    if (meta.har('fastlege')) g += 4;
+    return max(0, g - kapTrekk);
   }
 
-  int kapasitet() => grupper().fold(0, (s, g) => s + g.kap);
+  /// Rød kapasitet: alt du har skaffet deg og skal betale for på et vis. De
+  /// ekstra fra ⚡ (en ⚡-pleier yter 8 i alt), vikarer, folk fra gata og
+  /// studenter.
+  int rodKap() {
+    var r = 0;
+    for (final a in paaVakt().where((a) => a.amf)) {
+      r += 8 - _grunn(a);
+    }
+    return r + vikarer * 3 + gatefolk * 1 + studenter * 2;
+  }
+
+  int kapasitet() => gronnKap() + rodKap();
+
+  /// Kapasiteten du har uten å kjøpe deg ut av problemet — det er denne
+  /// vikarbyrået priser etter.
+  int egenKapasitet() => kapasitet() - vikarer * 3 - gatefolk * 1 - studenter * 2;
 
   /// Antall pasienter svinger opp og ned fra natt til natt.
   static const _bolge = [0, 8, -4, 5, -6, 10, 1, -3, 7, -5];
@@ -202,6 +213,8 @@ class GameState {
   void nyKveld() {
     vikarer = 0;
     gatefolk = 0;
+    studenter = 0;
+    kapTrekk = 0;
     gataNavn = [];
     bok.clear();
     inngaende = penger;
