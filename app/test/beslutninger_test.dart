@@ -87,6 +87,75 @@ void main() {
     expect(sTaus.moral, lessThan(sAvslag.moral));
   });
 
+  test('privat: å nøle er verre enn både nei og ja på hver akse den treffer', () {
+    // byggAvbrudd bygger avbruddet uansett gate (natt >= 3) — vi tester bare
+    // effekten av utfallene, ikke om avbruddet dukker opp i kveld.
+    final sIgnorer = _rigg();
+    byggAvbrudd('privat', sIgnorer).ignorer(sIgnorer);
+
+    final sNei = _rigg();
+    byggAvbrudd('privat', sNei)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Nei'))
+        .gjor(sNei);
+
+    final sJa = _rigg();
+    byggAvbrudd('privat', sJa)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Ja'))
+        .gjor(sJa);
+
+    // Verre enn «Nei»: samme regning, men sengen er tapt OG moralgevinsten
+    // for å ha stått i det uteblir. Var dette ikke sant, lønte det seg å la
+    // de to sekundene renne ut i stedet for å svare nei — nøyaktig bugen.
+    expect(sIgnorer.disponibelt(), sNei.disponibelt(),
+        reason: 'nøling skal gi samme regning som «Nei» — ikke en billigere utvei.');
+    expect(sIgnorer.kapasitet(), lessThan(sNei.kapasitet()),
+        reason: 'nøling mister sengen i tillegg til regningen; «Nei» beholder kapasiteten.');
+    expect(sIgnorer.moral, lessThan(sNei.moral),
+        reason: 'nøling skal ikke gi moralgevinsten «Nei» gir for å faktisk stå i det.');
+
+    // Verre enn «Ja» på kroner: ingen skal få betalt for å ikke svare.
+    expect(sIgnorer.disponibelt(), lessThan(sJa.disponibelt()),
+        reason: 'nøling skal aldri gi samme inntekt som å faktisk si ja til 40 000.');
+  });
+
+  test('presse: å nøle er verre enn både ingen kommentar og svar ærlig på hver akse den treffer', () {
+    final sIgnorer = _rigg();
+    byggAvbrudd('presse', sIgnorer).ignorer(sIgnorer);
+
+    final sIngen = _rigg();
+    byggAvbrudd('presse', sIngen)
+        .valg
+        .firstWhere((v) => v.tekst.contains('Ingen kommentar'))
+        .gjor(sIngen);
+
+    final sAerlig = _rigg();
+    byggAvbrudd('presse', sAerlig)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Svar'))
+        .gjor(sAerlig);
+
+    // Verre enn «Ingen kommentar»: samme måler-løft, men dobbel moral OG en
+    // regning på toppen. Uten dette ville det lønt seg å la tida renne ut
+    // fremfor å faktisk velge stillhet — nøyaktig bugen denne testen fanger.
+    expect(sIgnorer.garBra, sIngen.garBra,
+        reason: 'nøling skal gi samme måler-løft som «Ingen kommentar» — ikke mindre skade.');
+    expect(sIgnorer.moral, lessThan(sIngen.moral),
+        reason: 'nøling skal koste dobbelt så mye moral som «Ingen kommentar».');
+    expect(sIgnorer.disponibelt(), lessThan(sIngen.disponibelt()),
+        reason: 'nøling skal koste regningen i tillegg — «Ingen kommentar» er gratis i kroner.');
+
+    // Verre enn «Svar ærlig»: samme regning, men måleren går feil vei
+    // (opp, ikke ned 12) og moralen svir på toppen av det.
+    expect(sIgnorer.disponibelt(), sAerlig.disponibelt(),
+        reason: 'nøling skal koste samme regning som «Svar ærlig» — ikke unnslippe den.');
+    expect(sIgnorer.garBra, greaterThan(sAerlig.garBra),
+        reason: 'nøling sender måleren feil vei i stedet for ned 12, slik «Svar ærlig» gjør.');
+    expect(sIgnorer.moral, lessThan(sAerlig.moral),
+        reason: 'nøling skal koste moral som «Svar ærlig» slipper unna.');
+  });
+
   test('hvert eneste avbrudd har nøyaktig to valg', () {
     for (final id in alleAvbrudd) {
       expect(byggAvbrudd(id, _rigg()).valg.length, 2,

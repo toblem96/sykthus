@@ -371,8 +371,11 @@ Avbrudd _privat() => Avbrudd(
       ],
       ignorer: (s) {
         s.kapTrekk += 2;
+        s.bok.add(const Post('Ledelsens «bistand» etter avslag', -6000));
+        s.moral = (s.moral - 4).clamp(0, 100);
         return const Effekt(
-            'Ingen svarte. Han la seg i sengen uansett. −2 kapasitet, ingen penger.');
+            'Ingen svarte. Han la seg i sengen uansett — og regningen kom likevel. '
+            '−2 kapasitet, −6 000, moral −4. Ingen penger for sengen.');
       },
     );
 
@@ -398,8 +401,12 @@ Avbrudd _presse() => Avbrudd(
         }),
       ],
       ignorer: (s) {
+        s.garBra = (s.garBra + 8).clamp(0, 100);
+        s.bok.add(const Post('Kommunikasjonsbistand — pålagt', -10000));
         s.moral = (s.moral - 8).clamp(0, 100);
         return const Effekt(
-            'Du svarte ikke. Saken kom på trykk med «ønsket ikke å uttale seg». (moral −8)');
+            'Du svarte ikke. Saken kom på trykk med «ønsket ikke å uttale seg». '
+            'Direktoratet sendte en kommunikasjonsrådgiver likevel. '
+            '(«det går bra» +8, −10 000, moral −8)');
       },
     );
