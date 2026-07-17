@@ -90,20 +90,6 @@ class Gruppe {
   const Gruppe(this.kl, this.navn, this.kap, this.ant);
 }
 
-class Kostnader {
-  final int lonn, amf, vikar, gate, taskforce, kaffe, admin;
-  const Kostnader({
-    required this.lonn,
-    required this.amf,
-    required this.vikar,
-    required this.gate,
-    required this.taskforce,
-    required this.kaffe,
-    required this.admin,
-  });
-  int get sum => lonn + amf + vikar + gate + taskforce + kaffe + admin;
-}
-
 class GameState {
   int natt = 1;
   int penger = 250000;
@@ -209,22 +195,6 @@ class GameState {
     final andel = behov == 0 ? 0.0 : mangel / behov;
     final pris = vikarMin + (vikarMaks - vikarMin) * andel;
     return (pris / 500).round() * 500;
-  }
-
-  Kostnader nattKostnader() {
-    final vikarSum = bok.fold(0, (sum, p) => sum + (p.gruppe == 'Vikarer' ? p.belop : 0));
-    final gataSum = bok.fold(0, (sum, p) => sum + (p.gruppe == 'Gata' ? p.belop : 0));
-    final adminSum = bok.fold(0, (sum, p) => sum + (p.gruppe == 'Admin' ? p.belop : 0));
-
-    return Kostnader(
-      lonn: paaVakt().length * lonn,
-      amf: ansatte.where((a) => a.amf && a.status != 'sykemeldt').length * 1500,
-      vikar: vikarSum,
-      gate: gataSum,
-      taskforce: taskforceKost * taskforcer,
-      kaffe: (kaffe && !harFastKaffe) ? 1200 : 0,
-      admin: adminSum,
-    );
   }
 
   /// Ny kveld på Vaktbørsen: nulls tilbake det du leide sist natt, så du

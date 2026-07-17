@@ -112,9 +112,22 @@ class Post {
 }
 ```
 
-- [ ] **Step 4: Legg til feltene på `GameState`**
+- [ ] **Step 4: Legg til feltene på `GameState`, og slett det de holdt i live**
 
-Erstatt de tre feltene `vikarKost`, `gataKost` og `adminKost` (`game_state.dart:117-123`) med:
+`nattKostnader()` og `class Kostnader` leser de tre feltene du nå fjerner, og de
+bor i samme fil. Blir de stående, kompilerer ikke `game_state.dart`, og da kan
+heller ikke `okonomi_test.dart` kjøre. Slett derfor `class Kostnader`
+(`game_state.dart:75-87`) og `nattKostnader()` (`:193-202`) i samme slengen —
+Task 3 skulle uansett fjernet dem. Ikke prøv å redde `nattKostnader()` ved å
+utlede den fra boka: den har ingen brukere igjen etter Task 3, og en midlertidig
+variant tvinger bare Task 2 og 3 til å rive den ut igjen.
+
+`simulering.dart` kaller `nattKostnader()` og blir rød av dette. Det er riktig —
+det er en annen fil, den kompileres bare når noe importerer den, og Task 3 fikser
+den. `okonomi_test.dart` importerer bare `game_state.dart` og kjører fint.
+
+Erstatt så de tre feltene `vikarKost`, `gataKost` og `adminKost`
+(`game_state.dart:117-123`) med:
 
 ```dart
   /// Nattens bok. Alt som koster eller gir penger havner her, og gjøres opp
@@ -154,7 +167,10 @@ Erstatt `nyKveld()` (`game_state.dart:206-213`) med:
 Run: `cd /c/Users/toble/sykthus/app && /c/Users/toble/flutter/bin/flutter test test/okonomi_test.dart`
 Expected: PASS — 2 tester.
 
-Resten av suiten er rød nå (`nattKostnader` refererer til de slettede feltene). Det ryddes i Task 2 og 3.
+Resten av suiten er rød nå: `simulering.dart` kaller `nattKostnader()`, som du
+nettopp slettet, og `plan_screen.dart` og `beslutninger.dart` skriver fortsatt
+til `vikarKost`/`gataKost`/`adminKost` direkte. Det ryddes i Task 2 og 3. Ikke
+prøv å fikse det her.
 
 - [ ] **Step 7: Commit**
 
@@ -351,9 +367,12 @@ import 'package:sykthus/spill/simulering.dart';
 Run: `cd /c/Users/toble/sykthus/app && /c/Users/toble/flutter/bin/flutter test test/okonomi_test.dart`
 Expected: FAIL — «The getter 'poster' isn't defined for the class 'RapportData'».
 
-- [ ] **Step 3: Slett `Kostnader` og `nattKostnader()`**
+- [ ] **Step 3: (utgår — gjort i Task 1)**
 
-Fjern hele `class Kostnader` (`game_state.dart:75-87`) og metoden `nattKostnader()` (`game_state.dart:193-202`).
+`class Kostnader` og `nattKostnader()` ble slettet i Task 1: de leste feltene som
+forsvant der, og bor i samme fil, så `game_state.dart` kompilerte ikke uten.
+Bekreft at de er borte (`grep -rn "nattKostnader\|class Kostnader" app/lib`) og
+gå videre. Er de der, slett dem nå.
 
 - [ ] **Step 4: Skriv om `RapportData`**
 
