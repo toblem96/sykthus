@@ -71,4 +71,48 @@ void main() {
           'disponibelt() nattens poster to ganger på rapportskjermen');
     }
   });
+
+  test(
+      'braDelta leser forelopigNetto, ikke netto etter prosjektgruppas sluttfaktura',
+      () {
+    // Prosjektgruppa er inne på sin tredje rolige natt: én natt uten
+    // alvorlige avvik til (nyeAlvorlige: 0 under) trigger sluttfakturaen.
+    final s = GameState()
+      ..taskforcer = 1
+      ..rolige = 2;
+
+    // Bygges direkte — ikke via simulerNatt() — så natta er deterministisk:
+    // alle 20 behandlet, ingen avvik, ingen ekstrakostnad.
+    final r = NattResultat(
+      antall: 20,
+      behandlet: 20,
+      ubehandlet: 0,
+      nyeAlvorlige: 0,
+      nyeMindre: 0,
+      ekstraKost: 0,
+      ev: const [],
+    );
+
+    final data = morgenOppgjor(s, r);
+
+    // Regnestykket denne testen hviler på: refusjon 20×4200 − lønn 6×6000 −
+    // prosjektgruppe 25 000 gir et forløpig overskudd på +23 000. Rolige når
+    // dermed 3, sluttfakturaen (25 000 × 3 = 75 000) trekkes fra ETTER at
+    // forelopigNetto er låst, og gjør sluttresultatet til −52 000.
+    expect(data.netto, -52000,
+        reason: 'sluttfakturaen skal gjøre nattens endelige netto negativ, '
+            'mens forelopigNetto (før fakturaen) er positiv — det er nettopp '
+            'dette avviket testen skal fange opp');
+
+    // #1: «det går bra»-måleren skal aldri se sluttfakturaen. Den leser
+    // forelopigNetto (+23 000 → +4), ikke netto (−52 000, som ville gitt
+    // −5). 8 (alle behandlet) + 6 (ingen alvorlige) + 0 (ingen mindre) + 4 =
+    // 18. Leser koden i stedet netto, blir det 8 + 6 + 0 − 5 = 9 — feil, men
+    // stille: hele poenget med fella er at spilleren ikke skal kunne se
+    // sluttfakturaen komme.
+    expect(s.garBra, 18,
+        reason: 'braDelta skal regnes av forelopigNetto (positiv, gir +4), '
+            'ikke det endelige netto (negativt etter sluttfaktura, ville gitt '
+            '−5). 18 er riktig; 9 betyr at måleren feilaktig ser fakturaen.');
+  });
 }
