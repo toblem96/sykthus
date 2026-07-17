@@ -247,7 +247,7 @@ class _PlanScreenState extends State<PlanScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Topplinje(s: s, visPenger: false),
+                  Topplinje(s: s),
                   Expanded(
                     child: SingleChildScrollView(
                       child: Column(
@@ -259,7 +259,6 @@ class _PlanScreenState extends State<PlanScreen> {
                           _borsPanel(),
                           if (s.taskforcer > 0) _prosjektPanel(),
                           _egneFolkPanel(),
-                          _kostnadFot(),
                         ],
                       ),
                     ),
@@ -770,36 +769,6 @@ class _PlanScreenState extends State<PlanScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  // ---- kostnadsfot ----
-  Widget _kostnadFot() {
-    final k = s.nattKostnader();
-    return Container(
-      padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Farger.panel,
-        border: Border.all(color: Farger.linje),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text('Kostnad i natt',
-              style: const TextStyle(fontSize: 12.5, color: Farger.dus)),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text('−${kr(k.sum)}',
-                  style: mono.copyWith(
-                      fontSize: 15, fontWeight: FontWeight.w700, color: Farger.rod)),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

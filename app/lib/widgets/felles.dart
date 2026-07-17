@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 import '../spill/game_state.dart';
 import '../theme.dart';
 
-/// Topplinja med logo, natt, penger/refusjon, poeng og avviksmåler.
+/// Toppstripa: natt, kasse, poeng og avvik.
 ///
-/// Når [visPenger] er false (planlegging og natt), skjules kassabeholdningen —
-/// du får ikke vite hvor mye du har før morgenrapporten. I stedet vises hvor
-/// mye du tjener per pasient, godt synlig.
+/// Kassa viser [GameState.disponibelt] — det du står igjen med hvis natta
+/// slutter nå. Den er synlig hele veien, også under Vaktbørsen, så et trykk på
+/// «Ansett» på 400 000 faktisk kan ses. Før dette var den skjult om kvelden, og
+/// da forsvant beløpet fra et tall spilleren ikke kunne se.
 class Topplinje extends StatelessWidget {
   final GameState s;
-  final bool visPenger;
-  const Topplinje({super.key, required this.s, this.visPenger = true});
+  const Topplinje({super.key, required this.s});
 
   @override
   Widget build(BuildContext context) {
@@ -36,15 +36,12 @@ class Topplinje extends StatelessWidget {
                       fontSize: 14, fontWeight: FontWeight.w700, color: Farger.gul)),
               const SizedBox(width: 14),
               Expanded(
-                child: visPenger
-                    ? Text('💰 ${kr(s.penger)}',
-                        overflow: TextOverflow.ellipsis,
-                        style: mono.copyWith(
-                            fontSize: 14, fontWeight: FontWeight.w700, color: Farger.gul))
-                    : Text('💵 +${kr(s.refusjon)} / pasient',
-                        overflow: TextOverflow.ellipsis,
-                        style: mono.copyWith(
-                            fontSize: 14, fontWeight: FontWeight.w700, color: Farger.gronnLys)),
+                child: Text('💰 ${kr(s.disponibelt())}',
+                    overflow: TextOverflow.ellipsis,
+                    style: mono.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: s.disponibelt() >= 0 ? Farger.gul : Farger.rod)),
               ),
               Text('★ ', style: mono.copyWith(fontSize: 14)),
               Text('${s.poeng}',

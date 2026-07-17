@@ -130,7 +130,7 @@ class _NattScreenState extends State<NattScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Topplinje(s: s, visPenger: false),
+              Topplinje(s: s),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
