@@ -103,13 +103,16 @@ class _NattScreenState extends State<NattScreen> {
   }
 
   void _tilRapport() {
+    // Oppgjøret gjøres opp uansett hvordan natta ender — også når
+    // Helsetilsynet banker på. Ellers blir boka aldri felt inn i kassa, og
+    // sluttskjermen viser en kasse som aldri har flyttet seg.
+    final data = morgenOppgjor(s, res);
     if (tilsyn) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => SluttScreen(s: s, type: 'tilsyn')),
       );
       return;
     }
-    final data = morgenOppgjor(s, res);
     if (data.konkurs) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => SluttScreen(s: s, type: 'konkurs')),

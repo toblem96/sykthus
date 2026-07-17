@@ -112,8 +112,11 @@ void main() {
         reason: 'nøling skal gi samme regning som «Nei» — ikke en billigere utvei.');
     expect(sIgnorer.kapasitet(), lessThan(sNei.kapasitet()),
         reason: 'nøling mister sengen i tillegg til regningen; «Nei» beholder kapasiteten.');
-    expect(sIgnorer.moral, lessThan(sNei.moral),
-        reason: 'nøling skal ikke gi moralgevinsten «Nei» gir for å faktisk stå i det.');
+    expect(sIgnorer.moral, 66,
+        reason: 'nøling skal bære sitt eget moraltrekk (70 − 4), ikke bare '
+            'havne under «Nei» fordi «Nei» betaler en bonus. Er timeoutens '
+            '−4 fjernet, ville sIgnorer.moral fortsatt vist 70 < 76 og '
+            'testen ville ikke fanget det.');
 
     // Verre enn «Ja» på kroner: ingen skal få betalt for å ikke svare.
     expect(sIgnorer.disponibelt(), lessThan(sJa.disponibelt()),

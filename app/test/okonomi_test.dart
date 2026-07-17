@@ -73,6 +73,42 @@ void main() {
   });
 
   test(
+      'tilsyn-slutten gjør opp boka: samme morgenOppgjor-kall som rapportslutten '
+      'bruker, ikke en snarvei som hopper over oppgjøret', () {
+    // Regresjonstest for natt_screen.dart _tilRapport(): før fiksen returnerte
+    // funksjonen til SluttScreen(type: 'tilsyn') FØR morgenOppgjor ble kalt,
+    // så boka ble aldri felt inn i kassa og sluttskjermen løy om kassa.
+    // tilsyn-tilstanden lever i _NattScreenState (satt av Flame-simuleringen)
+    // og er upraktisk å nå fra en enhetstest, så testen sjekker i stedet
+    // direkte den egenskapen fiksen hviler på: at morgenOppgjor — den eneste
+    // oppgjørsfunksjonen _tilRapport nå kaller uansett hvilken slutt natta
+    // får — flytter kassa med nøyaktig netto og tømmer boka.
+    final s = GameState();
+    s.bok.add(const Post('Fast nattevakt ansatt', -400000));
+    s.bok.add(const Post('Vikar «Bjørn»', -14500, gruppe: 'Vikarer'));
+    final forPenger = s.penger;
+
+    final res = NattResultat(
+      antall: 20,
+      behandlet: 0,
+      ubehandlet: 20,
+      nyeAlvorlige: 10,
+      nyeMindre: 0,
+      ekstraKost: 0,
+      ev: const [],
+    );
+    final data = morgenOppgjor(s, res);
+
+    expect(s.penger, forPenger + data.netto,
+        reason: 'kassa skal flytte seg med nøyaktig netto — også på natta som '
+            'ender med tilsyn. Kalles morgenOppgjor aldri (den gamle bugen), '
+            'står s.penger stille og kassa på sluttskjermen lyver.');
+    expect(s.bok, isEmpty,
+        reason: 'boka skal tømmes av oppgjøret uansett hvilken sluttskjerm '
+            'som følger etterpå.');
+  });
+
+  test(
       'braDelta leser forelopigNetto, ikke netto etter prosjektgruppas sluttfaktura',
       () {
     // Prosjektgruppa er inne på sin tredje rolige natt: én natt uten

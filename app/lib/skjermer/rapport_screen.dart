@@ -199,7 +199,9 @@ class _RapportScreenState extends State<RapportScreen> {
   }
 }
 
-/// Stor, tydelig visning av kassa — pengene ser du BARE her, i morgenrapporten.
+/// Stor, tydelig visning av kassa. `Topplinje` viser `disponibelt()` (kassa +
+/// nattens ugjorte bok) på alle skjermer; denne banneren viser det endelige,
+/// oppgjorte tallet — `s.penger` slik det står etter at boka er felt inn.
 class _KasseBanner extends StatelessWidget {
   final int penger;
   const _KasseBanner({required this.penger});

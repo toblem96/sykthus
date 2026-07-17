@@ -19,12 +19,9 @@ class Farger {
   static const chipBak = Color(0xFF3D211D);
   static const chipTekst = Color(0xFFFFB0A4);
 
-  // validert kategorisk palett (kapasitetsbar)
+  // validert kategorisk palett (Bunnbar)
   static const kPleier = Color(0xFF3FA475);
   static const kAmf = Color(0xFFF04A35);
-  static const kAmfMork = Color(0xFFC73A28);
-  static const kVikar = Color(0xFF3697D1);
-  static const kGata = Color(0xFFB47C26);
 }
 
 const mono = TextStyle(fontFamily: 'monospace', fontFamilyFallback: ['Courier']);
