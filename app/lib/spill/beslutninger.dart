@@ -58,6 +58,7 @@ const alleAvbrudd = [
   'skjema', 'kaffe', 'kurs', 'prosjekt',
   'ferie', 'praksis', 'amk',
   'journal', 'privat', 'presse',
+  'nabo', 'tillitsvalgt', 'rygg',
 ];
 
 /// Avbruddene som kan reises som «tilbud» akkurat nå — skjema har sin egen
@@ -79,6 +80,9 @@ List<String> ledigeTilbud(GameState s, Set<String> vist) {
   if (s.natt >= 2 && !vist.contains('journal')) pool.add('journal');
   if (s.natt >= 3 && !vist.contains('privat')) pool.add('privat');
   if (s.alvorlige > 0 && !vist.contains('presse')) pool.add('presse');
+  if (tilstede >= 3 && !vist.contains('nabo')) pool.add('nabo');
+  if (s.natt >= 3 && !vist.contains('tillitsvalgt')) pool.add('tillitsvalgt');
+  if (tilstede >= 1 && !vist.contains('rygg')) pool.add('rygg');
   return pool;
 }
 
@@ -95,6 +99,9 @@ Avbrudd byggAvbrudd(String id, GameState s) => switch (id) {
       'journal' => _journal(),
       'privat' => _privat(),
       'presse' => _presse(),
+      'nabo' => _nabo(s),
+      'tillitsvalgt' => _tillitsvalgt(),
+      'rygg' => _rygg(s),
       _ => throw ArgumentError('ukjent avbrudd: $id'),
     };
 
@@ -410,3 +417,117 @@ Avbrudd _presse() => Avbrudd(
             '(«det går bra» +8, −10 000, moral −8)');
       },
     );
+
+/// Nabosykehuset. Sier du nei, husker de det til i morgen.
+///
+/// Navnet trekkes fra dem som faktisk er på vakt (eller, i det ytterste
+/// unntakstilfellet at ingen er det, fra hele stallen) — aldri et navn som
+/// ikke finnes i [s.ansatte], jf. [_ferie].
+Avbrudd _nabo(GameState s) {
+  final paa = s.paaVakt();
+  final kandidater = paa.isNotEmpty ? paa : s.ansatte;
+  final navn = velg(kandidater).navn;
+
+  void laan(GameState st) {
+    final a = st.ansatte.firstWhere((a) => a.navn == navn,
+        orElse: () => st.ansatte.first);
+    a.borteIgjen = 1;
+  }
+
+  return Avbrudd(
+    id: 'nabo',
+    stempel: 'NABOSYKEHUSET RINGER',
+    tittel: '🏥 «Kan vi låne $navn i natt?»',
+    tekst: 'De har det verre enn deg. De betaler 18 000. '
+        'Du har fortsatt en avdeling å drive.',
+    valg: [
+      Valg('Nei', (st) {
+        st.moral = (st.moral + 3).clamp(0, 100);
+        st.vikarPaaslag = 0.15;
+        return const Effekt(
+            'Nei. De husker det — og napper vikarer først i morgen. (+15 % på børsen)');
+      }, fare: true),
+      Valg('Ja (+18 000)', (st) {
+        laan(st);
+        st.bok.add(const Post('Utlån til nabosykehuset', 18000));
+        return Effekt('$navn er lånt bort: +18 000, og du er én mann kortere.');
+      }),
+    ],
+    ignorer: (st) {
+      laan(st);
+      return Effekt(
+          'De ringte sjefen din i stedet. $navn dro. Ingen betalte deg noe.');
+    },
+  );
+}
+
+/// Tillitsvalgt. Nøling er det eneste utfallet som gir deg begge straffene.
+Avbrudd _tillitsvalgt() => Avbrudd(
+      id: 'tillitsvalgt',
+      stempel: 'TILLITSVALGT',
+      tittel: '📋 Krav om nattillegg',
+      tekst: '«Folk går på kne. Åtte tusen for natta, så står de i det.» '
+          'Hun har protokollen klar.',
+      valg: [
+        Valg('Nei', (s) {
+          s.moral = (s.moral - 10).clamp(0, 100);
+          return const Effekt('Kravet avvist. Det ble stille i vaktrommet. (moral −10)');
+        }, fare: true),
+        Valg('Innvilg (−8 000)', (s) {
+          s.bok.add(const Post('Nattillegg', -8000));
+          s.moral = (s.moral + 12).clamp(0, 100);
+          return const Effekt('Nattillegg innvilget: −8 000, moral +12.');
+        }),
+      ],
+      ignorer: (s) {
+        s.bok.add(const Post('Nattillegg — etter protokoll', -8000));
+        s.moral = (s.moral - 10).clamp(0, 100);
+        return const Effekt(
+            'Du svarte ikke. Hun tok det videre. Du betalte likevel: −8 000, moral −10.');
+      },
+    );
+
+/// Vondt i ryggen. Sender du henne hjem, mister du fire. Ber du henne stå,
+/// mister du henne i tre netter.
+///
+/// Navnet trekkes fra dem som faktisk er på vakt (eller, i det ytterste
+/// unntakstilfellet at ingen er det, fra hele stallen) — aldri et navn som
+/// ikke finnes i [s.ansatte], jf. [_ferie].
+Avbrudd _rygg(GameState s) {
+  final paa = s.paaVakt();
+  final kandidater = paa.isNotEmpty ? paa : s.ansatte;
+  final navn = velg(kandidater).navn;
+
+  void hjem(GameState st) {
+    final a = st.ansatte.firstWhere((a) => a.navn == navn,
+        orElse: () => st.ansatte.first);
+    a.borteIgjen = 1;
+  }
+
+  return Avbrudd(
+    id: 'rygg',
+    stempel: 'PÅ VAKTROMMET',
+    tittel: '🩹 $navn har vondt i ryggen',
+    tekst: '«Jeg klarer nok natta.» Hun sier det på en måte som gjør at du '
+        'skjønner at hun ikke gjør det.',
+    valg: [
+      Valg('Stå natta', (st) {
+        final a = st.ansatte.firstWhere((a) => a.navn == navn,
+            orElse: () => st.ansatte.first);
+        st.moral = (st.moral - 6).clamp(0, 100);
+        a.status = 'sliten';
+        return Effekt('$navn står natta. Hun ser ikke på deg. (moral −6)');
+      }, fare: true),
+      Valg('Send henne hjem', (st) {
+        hjem(st);
+        st.moral = (st.moral + 5).clamp(0, 100);
+        return Effekt('$navn dro hjem. De andre så at du gjorde det. (moral +5, −4 kapasitet)');
+      }),
+    ],
+    ignorer: (st) {
+      hjem(st);
+      st.moral = (st.moral - 6).clamp(0, 100);
+      return Effekt('$navn gikk uten å si fra. (−4 kapasitet, moral −6)');
+    },
+  );
+}
