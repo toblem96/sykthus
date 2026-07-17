@@ -69,11 +69,12 @@ List<String> ledigeTilbud(GameState s, Set<String> vist) {
       .length;
   if (tilstede >= 2 && !vist.contains('kurs')) pool.add('kurs');
   if (s.taskforcer > 0 && !vist.contains('prosjekt')) pool.add('prosjekt');
-  // Ferie, praksis og AMK kommer først fra og med natt 2 — natt 1 er allerede
-  // full av introduksjon (skjema, kaffe, kurs).
+  // Ferie og praksis kommer først fra og med natt 2 — natt 1 er allerede full
+  // av introduksjon (skjema, kaffe, kurs). AMK har ingen slik skjerming: nabo-
+  // mottaket bryr seg ikke om hvor ny du er.
   if (s.natt >= 2 && tilstede >= 1 && !vist.contains('ferie')) pool.add('ferie');
   if (s.natt >= 2 && !vist.contains('praksis')) pool.add('praksis');
-  if (s.natt >= 2 && !vist.contains('amk')) pool.add('amk');
+  if (!vist.contains('amk')) pool.add('amk');
   return pool;
 }
 
@@ -174,8 +175,8 @@ Avbrudd _ferie(GameState s) {
 
 /// Praksisstudenter. Den eneste veien til gratis kapasitet i spillet — prisen
 /// er at noen må bruke natta på å veilede dem. Sier du nei, klarer avdelingen
-/// seg «fint» — og «det går bra»-måleren stiger. Det er fella: det koster
-/// litt moral med det samme også, for noen må dekke opp uten dem.
+/// seg «fint» — og «det går bra»-måleren stiger. Det ER hele fella: måleren
+/// er prisen, ikke moralen — over 80 kutter staten.
 Avbrudd _praksis() => Avbrudd(
       id: 'praksis',
       stempel: 'FRA HØGSKOLEN',
@@ -185,9 +186,8 @@ Avbrudd _praksis() => Avbrudd(
       valg: [
         Valg('Nei takk', (s) {
           s.garBra = (s.garBra + 6).clamp(0, 100);
-          s.moral = (s.moral - 3).clamp(0, 100);
           return const Effekt('Nei til studenter. «Avdelingen klarer seg fint,» '
-              'sier de — og kjenner det. («det går bra» +6, moral −3)');
+              'sier de. («det går bra» +6)');
         }, fare: true),
         Valg('Ta imot (+6 000)', (s) {
           s.studenter += 2;
@@ -204,9 +204,9 @@ Avbrudd _praksis() => Avbrudd(
       },
     );
 
-/// AMK. Den eneste som flytter det gule merket mens du ser på. Begge valg
-/// koster litt moral med det samme — nei fordi noen blir stående uten svar,
-/// ja fordi det er tre flere å ta hånd om — men å tie er dyrest av alle.
+/// AMK. Den eneste som flytter det gule merket mens du ser på. Nei koster
+/// «det går bra»-måleren — det ER prisen, ikke moralen. Ja koster kapasitet i
+/// form av tre flere pasienter å ta hånd om. Å tie er dyrest av alle.
 Avbrudd _amk() => Avbrudd(
       id: 'amk',
       stempel: 'AMK PÅ TELEFONEN',
@@ -216,15 +216,12 @@ Avbrudd _amk() => Avbrudd(
       valg: [
         Valg('Nei — vi er fulle', (s) {
           s.garBra = (s.garBra + 6).clamp(0, 100);
-          s.moral = (s.moral - 3).clamp(0, 100);
           return const Effekt('Nei til AMK. Det ble notert at dere var «fulle». '
-              '(«det går bra» +6, moral −3)');
+              '(«det går bra» +6)');
         }),
         Valg('Ja — send dem', (s) {
           s.ekstraPasienter += 3;
-          s.moral = (s.moral - 2).clamp(0, 100);
-          return const Effekt(
-              'Tre til på vei. Refusjon for dem du rekker. (moral −2)');
+          return const Effekt('Tre til på vei. Refusjon for dem du rekker.');
         }, fare: true),
       ],
       ignorer: (s) {

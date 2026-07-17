@@ -12,8 +12,23 @@ GameState _rigg() {
 }
 
 /// Det avbruddene har lov til å røre. Endres ingen av disse, var utfallet
-/// gratis — og da er regelen brutt.
-List<int> _avtrykk(GameState s) => [s.disponibelt(), s.moral];
+/// gratis — og da er regelen brutt. Lista må dekke hver akse et avbrudd kan
+/// treffe: penger, moral, «det går bra»-måleren, pasienter, kapasitet, fravær,
+/// uleverte skjema og nabosykehusets påslag. Er den for smal, ser et avbrudd
+/// som bare løfter måleren ut som gratis — og måleren er hele fella.
+List<int> _avtrykk(GameState s) => [
+      s.disponibelt(),
+      s.moral,
+      s.garBra,
+      s.ekstraPasienter,
+      s.kapasitet(),
+      s.kapTrekk,
+      s.studenter,
+      s.uleverteSkjema,
+      (s.vikarPaaslag * 100).round(),
+      s.ansatte.where((a) => a.borteIgjen > 0).length,
+      s.ansatte.where((a) => a.status == 'sliten').length,
+    ];
 
 /// Står for «spilleren gjorde ingenting og lot de to sekundene gå».
 const _timeout = '(lot tida renne ut)';
@@ -129,8 +144,10 @@ void main() {
     s.taskforcer = 1;
     expect(ledigeTilbud(s, {}), contains('prosjekt'));
 
-    // Alt som er vist i kveld faller ut.
-    expect(ledigeTilbud(s, {'kaffe', 'kurs', 'prosjekt'}), isEmpty);
+    // Alt som er vist i kveld faller ut — uansett hvor mye katalogen vokser.
+    final alt = ledigeTilbud(s, {}).toSet();
+    expect(alt, isNotEmpty, reason: 'noe skal være tilgjengelig på en fersk kveld');
+    expect(ledigeTilbud(s, alt), isEmpty);
 
     // Har du maskin fra før, slutter kaffe å dukke opp.
     s.kaffemaskinKjopt = true;
