@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sykthus/spill/beslutninger.dart';
 import 'package:sykthus/spill/game_state.dart';
+import 'package:sykthus/spill/meta.dart';
 
 void main() {
   test('disponibelt = kassa pluss nattens bok', () {
@@ -24,5 +26,25 @@ void main() {
     expect(s.bok, isEmpty);
     expect(s.inngaende, 180000);
     expect(s.disponibelt(), 180000);
+  });
+
+  test('ingen avbrudd rører kassa direkte — alt går på boka', () {
+    meta.kjopte.clear();
+    for (final id in alleAvbrudd) {
+      for (var i = 0; i < 3; i++) {
+        final s = GameState();
+        final a = byggAvbrudd(id, s);
+        // i = 0,1 er knappene; i = 2 er «lot tida renne ut».
+        if (i < a.valg.length) {
+          a.valg[i].gjor(s);
+        } else if (i == 2) {
+          a.ignorer(s);
+        } else {
+          continue;
+        }
+        expect(s.penger, 250000,
+            reason: '«$id» endret kassa direkte. Bruk s.bok.add(Post(...)).');
+      }
+    }
   });
 }

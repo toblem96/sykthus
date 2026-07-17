@@ -10,8 +10,9 @@ GameState _rigg() {
   return GameState();
 }
 
-/// Det avbruddene har lov til å røre. Endres ingen av disse, var utfallet gratis.
-List<int> _avtrykk(GameState s) => [s.penger, s.moral, s.adminKost];
+/// Det avbruddene har lov til å røre. Endres ingen av disse, var utfallet
+/// gratis — og da er regelen brutt.
+List<int> _avtrykk(GameState s) => [s.disponibelt(), s.moral];
 
 /// Står for «spilleren gjorde ingenting og lot de to sekundene gå».
 const _timeout = '(lot tida renne ut)';
@@ -65,7 +66,7 @@ void main() {
     final sTaus = _rigg();
     byggAvbrudd('prosjekt', sTaus).ignorer(sTaus);
 
-    expect(sTaus.penger, lessThan(sAvslag.penger),
+    expect(sTaus.disponibelt(), lessThan(sAvslag.disponibelt()),
         reason: 'prosjekt: å ignorere skal koste mer enn å avslå.');
     expect(sTaus.moral, lessThan(sAvslag.moral));
   });
@@ -80,8 +81,8 @@ void main() {
       final aForSent = byggAvbrudd('skjema', sForSent);
       aForSent.ignorer(sForSent);
 
-      expect(sITide.adminKost, greaterThan(0));
-      expect(sForSent.adminKost, greaterThan(0));
+      expect(sITide.disponibelt(), lessThan(250000));
+      expect(sForSent.disponibelt(), lessThan(250000));
       expect(sITide.antSkjema, 1);
       expect(sForSent.antSkjema, 1);
       // Moraltapet er fast: 2 i tide, 4 for sent.

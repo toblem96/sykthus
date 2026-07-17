@@ -87,7 +87,7 @@ Avbrudd _skjema() {
   Effekt signer(GameState s, {required bool iTide}) {
     final gebyr = grunngebyr * (iTide ? 1 : 2);
     final moralTap = iTide ? 2 : 4;
-    s.adminKost += gebyr;
+    s.bok.add(Post('Skjemagebyr', -gebyr, gruppe: 'Skjemagebyr'));
     s.moral = (s.moral - moralTap).clamp(0, 100);
     s.antSkjema++;
     return Effekt(iTide
@@ -117,7 +117,7 @@ Avbrudd _kaffe() => Avbrudd(
           return const Effekt('Nei til kaffemaskin. De hørte det. (moral −3)');
         }),
         Valg('Kjøp (−8 000)', (s) {
-          s.penger -= 8000;
+          s.bok.add(const Post('Kaffemaskin', -8000));
           s.kaffemaskinKjopt = true;
           s.kaffe = true;
           return const Effekt('Kaffemaskin kjøpt. Endelig ordentlig kaffe.');
@@ -142,7 +142,7 @@ Avbrudd _kurs() => Avbrudd(
           return const Effekt('Kurset avslått. HR noterer det. (moral −3)');
         }),
         Valg('Send (−6 000)', (s) {
-          s.penger -= 6000;
+          s.bok.add(const Post('Kompetansehevingskurs', -6000));
           s.moral = (s.moral + 15).clamp(0, 100);
           var n = 0;
           for (final a in s.ansatte) {
@@ -170,16 +170,16 @@ Avbrudd _prosjekt() => Avbrudd(
           'Å ignorere dem koster mest.',
       valg: [
         Valg('Avslå (−4 000)', (s) {
-          s.penger -= 4000;
+          s.bok.add(const Post('Prosjektforslag avslått', -4000));
           return const Effekt('Forslag avslått. De ble fornærmet (−4 000).');
         }, fare: true),
         Valg('Godta (−12 000)', (s) {
-          s.penger -= 12000;
+          s.bok.add(const Post('Omorganisering av vaktrommet', -12000));
           return const Effekt('Forslag godtatt (−12 000). Ingen målbar effekt.');
         }),
       ],
       ignorer: (s) {
-        s.penger -= 6000;
+        s.bok.add(const Post('Prosjektforslag ubesvart', -6000));
         s.moral = (s.moral - 3).clamp(0, 100);
         return const Effekt(
             'Forslag ikke besvart (−6 000). De snakker om deg. (moral −3)');

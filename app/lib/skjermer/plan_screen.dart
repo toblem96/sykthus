@@ -152,7 +152,7 @@ class _PlanScreenState extends State<PlanScreen> {
     final navn = ledig.isNotEmpty ? ledig.first : 'Nyansatt ${s.ansatte.length + 1}';
     setState(() {
       s.ansatte.add(Ansatt(navn));
-      s.penger -= 400000;
+      s.bok.add(Post('Ansettelse — $navn', -400000));
       s.moral = (s.moral + 8).clamp(0, 100);
       _flash('$navn ansatt fast (−400 000).');
     });
@@ -165,10 +165,10 @@ class _PlanScreenState extends State<PlanScreen> {
     setState(() {
       if (t.kind == 'vikar') {
         s.vikarer++;
-        s.vikarKost += pris;
+        s.bok.add(Post('Vikar «${t.navn}»', -pris, gruppe: 'Vikarer'));
       } else {
         s.gatefolk++;
-        s.gataKost += pris;
+        s.bok.add(Post('${t.navn} (fra gata)', -pris, gruppe: 'Fra gata'));
       }
       tilbud.removeWhere((o) => o.id == t.id);
       klokke = (klokke + 0.8).clamp(0, slutt); // en telefon tar tid
