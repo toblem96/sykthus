@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../spill/game_state.dart';
@@ -36,7 +34,6 @@ class _RapportScreenState extends State<RapportScreen> {
   @override
   Widget build(BuildContext context) {
     final r = data.res;
-    final maks = max(max(data.inntekt, data.utgifter + data.rente), 1);
 
     return Scaffold(
       body: SafeArea(
@@ -71,17 +68,22 @@ class _RapportScreenState extends State<RapportScreen> {
               ),
               const SizedBox(height: 12),
               Panel(
-                tittel: 'Økonomi',
+                tittel: 'Oppgjør natt ${s.natt}',
+                hint: 'alt, denne gangen',
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _okBar('Inntekt', data.inntekt, maks, Farger.gronn,
-                          '+${kr(data.inntekt)}'),
-                      const SizedBox(height: 7),
-                      _okBar('Utgifter', data.utgifter + data.rente, maks, Farger.rod,
-                          '−${kr(data.utgifter + data.rente)}'),
+                      _linje('Inngikk natta', data.inngaende, Farger.dus),
+                      const Divider(color: Farger.linje, height: 14),
+                      for (final p in _gruppert(data.poster))
+                        _linje(p.tekst, p.belop,
+                            p.belop >= 0 ? Farger.gronn : Farger.rod),
+                      const Divider(color: Farger.linje, height: 14),
+                      _linje('Står igjen', s.penger,
+                          s.penger >= 0 ? Farger.gronn : Farger.rod,
+                          fet: true),
                       const SizedBox(height: 12),
                       Sparkline(hist: s.hist),
                     ],
@@ -155,28 +157,44 @@ class _RapportScreenState extends State<RapportScreen> {
     );
   }
 
-  Widget _okBar(String lbl, int verdi, int maks, Color farge, String tekst) {
-    return Row(
-      children: [
-        SizedBox(width: 64, child: Text(lbl, style: const TextStyle(fontSize: 13))),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: verdi / maks,
-              minHeight: 16,
-              backgroundColor: Farger.morkBakgrunn,
-              color: farge,
-            ),
+  /// Like poster slås sammen: fire vikarer blir én «Vikarer ×4»-linje.
+  /// Rekkefølgen følger første gang gruppa dukket opp i boka.
+  List<Post> _gruppert(List<Post> poster) {
+    final sum = <String, int>{};
+    final ant = <String, int>{};
+    for (final p in poster) {
+      final n = p.gruppe ?? p.tekst;
+      sum[n] = (sum[n] ?? 0) + p.belop;
+      ant[n] = (ant[n] ?? 0) + 1;
+    }
+    return [
+      for (final n in sum.keys)
+        Post(ant[n]! > 1 ? '$n ×${ant[n]}' : n, sum[n]!),
+    ];
+  }
+
+  Widget _linje(String tekst, int belop, Color farge, {bool fet = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Text(tekst,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    color: fet ? Farger.tekst : Farger.dus,
+                    fontWeight: fet ? FontWeight.w700 : FontWeight.w400)),
           ),
-        ),
-        SizedBox(
-          width: 100,
-          child: Text(tekst,
-              textAlign: TextAlign.right,
-              style: mono.copyWith(fontSize: 12, color: farge)),
-        ),
-      ],
+          const SizedBox(width: 8),
+          Text('${belop > 0 ? '+' : ''}${kr(belop)}',
+              style: mono.copyWith(
+                  fontSize: fet ? 14 : 12.5,
+                  fontWeight: fet ? FontWeight.w800 : FontWeight.w400,
+                  color: farge)),
+        ],
+      ),
     );
   }
 }
