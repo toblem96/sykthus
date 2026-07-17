@@ -52,7 +52,7 @@ void main() {
     await tester.pump();
 
     expect(s.antSkjema, 1);
-    expect(s.adminKost, greaterThan(0));
+    expect(s.disponibelt(), lessThan(250000));
     expect(s.moral, 70 - 2);
     expect(find.text('Signér'), findsNothing, reason: 'vinduet lukket seg ikke');
 
@@ -72,7 +72,7 @@ void main() {
     expect(s.antSkjema, 1);
     expect(s.moral, 70 - 4, reason: 'for sent skal koste dobbelt moral');
     // Gebyret er dobbelt: laveste grunngebyr er 500, så for sent er ≥ 1 000.
-    expect(s.adminKost, greaterThanOrEqualTo(1000));
+    expect(s.disponibelt(), lessThanOrEqualTo(250000 - 1000));
 
     await tester.pumpWidget(const SizedBox());
   });

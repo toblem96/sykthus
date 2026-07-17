@@ -225,6 +225,14 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
     s.bok.add(Post('Renter på overtrekk', -(s.inngaende.abs() * 0.15).round()));
   }
 
+  // Uleverte skjemaer tar tilsynet tak i før eller siden. Sjansen vokser med
+  // haugen, men saken behandles under ett — så telleren nullstilles ved treff.
+  if (s.uleverteSkjema > 0 &&
+      rng.nextDouble() < min(0.6, 0.2 * s.uleverteSkjema)) {
+    s.bok.add(const Post('Tilsyn etter ulevert skjema', -20000));
+    s.uleverteSkjema = 0;
+  }
+
   // 3. Balansen slik den ligger an nå, før prosjektgruppas eventuelle
   //    sluttfaktura. Konkurs og «det går bra»-måleren leser denne, ikke det
   //    endelige oppgjøret — det er samme rekkefølge som før, der sluttfakturaen

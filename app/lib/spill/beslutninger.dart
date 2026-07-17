@@ -79,8 +79,9 @@ Avbrudd byggAvbrudd(String id, GameState s) => switch (id) {
       _ => throw ArgumentError('ukjent avbrudd: $id'),
     };
 
-/// Skjemaveldet. Signering koster gebyr og litt moral; rekker du det ikke,
-/// dobles begge deler.
+/// Skjemaveldet. Enten betaler du gebyret, eller så nekter du og tar
+/// moralgevinsten — mot at tilsynet en gang kommer og henter inn mellomlegget.
+/// Rekker du ingen av delene, får du gebyret dobbelt *og* et ulevert skjema.
 Avbrudd _skjema() {
   final grunngebyr = 500 + rnd(3) * 500; // 500 | 1 000 | 1 500
 
@@ -90,9 +91,11 @@ Avbrudd _skjema() {
     s.bok.add(Post('Skjemagebyr', -gebyr, gruppe: 'Skjemagebyr'));
     s.moral = (s.moral - moralTap).clamp(0, 100);
     s.antSkjema++;
+    if (!iTide) s.uleverteSkjema++;
     return Effekt(iTide
         ? 'Skjema signert: −${kr(gebyr)}, moral −$moralTap.'
-        : 'Skjema ikke levert i tide! −${kr(gebyr)}, moral −$moralTap.');
+        : 'Skjema ikke levert i tide! −${kr(gebyr)}, moral −$moralTap. '
+            'Det står som ulevert.');
   }
 
   return Avbrudd(
@@ -100,7 +103,15 @@ Avbrudd _skjema() {
     stempel: 'SKJEMA MÅ SIGNERES',
     tittel: velg(skjemaTitler),
     tekst: velg(skjemaTekster),
-    valg: [Valg('Signér', (s) => signer(s, iTide: true))],
+    valg: [
+      Valg('Ikke signér', (s) {
+        s.moral = (s.moral + 3).clamp(0, 100);
+        s.uleverteSkjema++;
+        return const Effekt(
+            'Du nektet. Vaktrommet jubler. (moral +3) Tilsynet noterer.');
+      }, fare: true),
+      Valg('Signér', (s) => signer(s, iTide: true)),
+    ],
     ignorer: (s) => signer(s, iTide: false),
   );
 }

@@ -71,11 +71,38 @@ void main() {
     expect(sTaus.moral, lessThan(sAvslag.moral));
   });
 
+  test('hvert eneste avbrudd har nøyaktig to valg', () {
+    for (final id in alleAvbrudd) {
+      expect(byggAvbrudd(id, _rigg()).valg.length, 2,
+          reason: '«$id» skal ha to valg. Ingenting skal poppe opp som bare '
+              'kan kvitteres bort.');
+    }
+  });
+
+  test('skjema: å nekte er gratis i natt, men noteres', () {
+    final s = _rigg();
+    final a = byggAvbrudd('skjema', s);
+    final nekt = a.valg.firstWhere((v) => v.tekst.contains('Ikke'));
+    nekt.gjor(s);
+
+    expect(s.disponibelt(), 250000, reason: 'nekting koster ikke kroner i natt');
+    expect(s.moral, 73, reason: 'folk liker en sjef som sier nei til papir');
+    expect(s.uleverteSkjema, 1);
+  });
+
+  test('skjema: å nøle er verre enn begge valgene', () {
+    final s = _rigg();
+    byggAvbrudd('skjema', s).ignorer(s);
+    expect(s.moral, 70 - 4);
+    expect(s.uleverteSkjema, 1, reason: 'nøling gir gebyret OG uleverte skjema');
+    expect(s.disponibelt(), lessThan(250000));
+  });
+
   test('skjema: for sent gir dobbelt gebyr og dobbelt moraltap', () {
     for (var run = 0; run < 50; run++) {
       final sITide = _rigg();
       final aITide = byggAvbrudd('skjema', sITide);
-      aITide.valg.single.gjor(sITide);
+      aITide.valg.firstWhere((v) => v.tekst == 'Signér').gjor(sITide);
 
       final sForSent = _rigg();
       final aForSent = byggAvbrudd('skjema', sForSent);

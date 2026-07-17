@@ -134,6 +134,11 @@ class GameState {
   int antKutt = 0;
   int antSkjema = 0;
 
+  /// Skjemaer du har nektet å signere, eller ikke rakk. Hvert morgenoppgjør er
+  /// det en sjanse for at tilsynet tar tak i dem — regninga kommer aldri i
+  /// natt, men den kommer.
+  int uleverteSkjema = 0;
+
   bool kaffe = false;
 
   /// Kaffemaskin kjøpt via morgenbeslutning: gjelder resten av løpet.
