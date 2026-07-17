@@ -253,9 +253,9 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
       (forelopigNetto > 0 ? 4 : -5);
   s.garBra = (s.garBra + braDelta).clamp(0, 100);
 
-  // Folk som var på kurs er tilbake til neste natt.
+  // Folk som var borte (kurs, ferie) nærmer seg vaktlista igjen.
   for (final a in s.ansatte) {
-    a.paaKurs = false;
+    if (a.borteIgjen > 0) a.borteIgjen--;
   }
 
   // Sykemeldinger.

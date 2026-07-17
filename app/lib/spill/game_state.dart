@@ -67,8 +67,8 @@ class Ansatt {
   /// Sa opp — for lav moral. Kommer aldri tilbake dette løpet.
   bool sluttet;
 
-  /// Sendt på kurs: borte akkurat neste natt.
-  bool paaKurs;
+  /// Borte fra vaktlista: kurs, ferie, eller lånt bort til nabosykehuset.
+  int borteIgjen;
 
   /// Kjøpt i Direktoratet: blir aldri sykemeldt.
   final bool urokkelig;
@@ -78,7 +78,7 @@ class Ansatt {
       this.sykIgjen = 0,
       this.amf = false,
       this.sluttet = false,
-      this.paaKurs = false,
+      this.borteIgjen = 0,
       this.urokkelig = false});
 }
 
@@ -164,7 +164,7 @@ class GameState {
   int disponibelt() => penger + bok.fold(0, (sum, p) => sum + p.belop);
 
   List<Ansatt> paaVakt() => ansatte
-      .where((a) => a.status != 'sykemeldt' && !a.sluttet && !a.paaKurs)
+      .where((a) => a.status != 'sykemeldt' && !a.sluttet && a.borteIgjen == 0)
       .toList();
 
   /// Grunnverdien til én pleier: sliten yter mindre.

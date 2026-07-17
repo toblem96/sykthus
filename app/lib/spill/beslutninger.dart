@@ -62,7 +62,7 @@ List<String> ledigeTilbud(GameState s, Set<String> vist) {
   final pool = <String>[];
   if (!s.harFastKaffe && !vist.contains('kaffe')) pool.add('kaffe');
   final tilstede = s.ansatte
-      .where((a) => !a.sluttet && a.status != 'sykemeldt' && !a.paaKurs)
+      .where((a) => !a.sluttet && a.status != 'sykemeldt' && a.borteIgjen == 0)
       .length;
   if (tilstede >= 2 && !vist.contains('kurs')) pool.add('kurs');
   if (s.taskforcer > 0 && !vist.contains('prosjekt')) pool.add('prosjekt');
@@ -157,8 +157,8 @@ Avbrudd _kurs() => Avbrudd(
           s.moral = (s.moral + 15).clamp(0, 100);
           var n = 0;
           for (final a in s.ansatte) {
-            if (!a.sluttet && a.status != 'sykemeldt' && !a.paaKurs && n < 2) {
-              a.paaKurs = true;
+            if (!a.sluttet && a.status != 'sykemeldt' && a.borteIgjen == 0 && n < 2) {
+              a.borteIgjen = 1;
               n++;
             }
           }

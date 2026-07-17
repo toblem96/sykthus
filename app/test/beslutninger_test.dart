@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sykthus/spill/beslutninger.dart';
 import 'package:sykthus/spill/game_state.dart';
 import 'package:sykthus/spill/meta.dart';
+import 'package:sykthus/spill/simulering.dart';
 
 /// Fersk stat uten kjøpte oppgraderinger — [meta] er en global, så den må
 /// nullstilles for at kaffe-avbruddet skal være aktuelt.
@@ -140,10 +141,21 @@ void main() {
     final s = _rigg();
     s.ansatte[0].status = 'sykemeldt';
     s.ansatte[1].sluttet = true;
-    byggAvbrudd('kurs', s).valg.firstWhere((v) => !v.fare && v.tekst.contains('Send')).gjor(s);
+    byggAvbrudd('kurs', s).valg.firstWhere((v) => v.tekst.contains('Send')).gjor(s);
 
-    final paaKurs = s.ansatte.where((a) => a.paaKurs).toList();
-    expect(paaKurs.length, 2);
-    expect(paaKurs.any((a) => a.status == 'sykemeldt' || a.sluttet), isFalse);
+    final borte = s.ansatte.where((a) => a.borteIgjen > 0).toList();
+    expect(borte.length, 2);
+    expect(borte.every((a) => a.borteIgjen == 1), isTrue,
+        reason: 'kurs varer én natt');
+    expect(borte.any((a) => a.status == 'sykemeldt' || a.sluttet), isFalse);
+  });
+
+  test('borteIgjen telles ned i morgenoppgjøret', () {
+    final s = _rigg();
+    s.ansatte[0].borteIgjen = 3;
+    expect(s.paaVakt().any((a) => a.navn == s.ansatte[0].navn), isFalse);
+
+    morgenOppgjor(s, simulerNatt(s));
+    expect(s.ansatte[0].borteIgjen, 2);
   });
 }
