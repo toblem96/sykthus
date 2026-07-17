@@ -156,6 +156,152 @@ void main() {
         reason: 'nøling skal koste moral som «Svar ærlig» slipper unna.');
   });
 
+  test('nabo: å nøle er verre enn både nei og ja på hver akse den treffer', () {
+    // byggAvbrudd bygger avbruddet uansett gate (3 på vakt) — vi tester bare
+    // effekten av utfallene, ikke om avbruddet dukker opp i kveld.
+    final sIgnorer = _rigg();
+    byggAvbrudd('nabo', sIgnorer).ignorer(sIgnorer);
+
+    final sNei = _rigg();
+    byggAvbrudd('nabo', sNei)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Nei'))
+        .gjor(sNei);
+
+    final sJa = _rigg();
+    byggAvbrudd('nabo', sJa)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Ja'))
+        .gjor(sJa);
+
+    // Penger: «Nei» koster ingenting i kroner — nøling skal ikke være
+    // billigere enn det (ville nøling vært gratis her også, var det ingen
+    // grunn til noensinne å svare). «Ja» derimot betaler 18 000; nøler du,
+    // får du aldri den regninga.
+    expect(sIgnorer.disponibelt(), sNei.disponibelt(),
+        reason: 'nøling skal koste like mye i kroner som «Nei» (ingenting) — '
+            'ikke gi den samme gevinsten som «Ja» uten å faktisk svare ja.');
+    expect(sIgnorer.disponibelt(), lessThan(sJa.disponibelt()),
+        reason: 'nøling skal aldri gi samme inntekt som å faktisk låne bort '
+            'pleieren for 18 000.');
+
+    // Kapasitet: «Ja» og nøling mister begge personen (lånt bort/dratt uten
+    // å bli spurt). «Nei» beholder alle. Nøling skal aldri beholde folk som
+    // «Nei» gjør — det ville gjort nøling billigere enn å faktisk si nei.
+    expect(sIgnorer.kapasitet(), lessThan(sNei.kapasitet()),
+        reason: 'nøling mister personen akkurat som «Ja»; «Nei» beholder hele '
+            'vaktlista. Var nøling like billig som «Nei» her, lønte det seg å '
+            'aldri svare.');
+    expect(sIgnorer.kapasitet(), sJa.kapasitet(),
+        reason: 'nøling skal koste nøyaktig samme kapasitet som «Ja» — samme '
+            'tap, men uten de 18 000 som gjør «Ja» verdt det.');
+
+    // Moral: «Nei» gir et lite løft for å ha stått i det. Nøling skal aldri
+    // få den gevinsten uten å faktisk ha sagt nei.
+    expect(sIgnorer.moral, lessThan(sNei.moral),
+        reason: 'nøling skal ikke gi moralgevinsten «Nei» gir for faktisk å '
+            'stå i det.');
+
+    // Påslaget er selve buggen: uten fiksen fikk nøling straffen fra «Ja»
+    // (mister personen) OG unnslapp straffen fra «Nei» (påslaget) — som
+    // gjorde nøling det eneste utfallet uten et eneste minus på denne aksen.
+    // Nøling skal bære nøyaktig samme påslag som «Nei», og strengt mer enn
+    // «Ja», som slipper unna helt.
+    expect(sIgnorer.vikarPaaslag, sNei.vikarPaaslag,
+        reason: 'nøling skal gi nøyaktig samme påslag som «Nei» (15 %) — '
+            'reverer du fiksen, blir påslaget 0 her og nøling blir billigst '
+            'på denne aksen, som er nøyaktig regresjonen denne testen fanger.');
+    expect(sIgnorer.vikarPaaslag, greaterThan(sJa.vikarPaaslag),
+        reason: '«Ja» slipper unna påslaget helt (0); nøling skal aldri gjøre '
+            'det samme.');
+    expect(sIgnorer.vikarPaaslag, 0.15);
+    expect(sNei.vikarPaaslag, 0.15);
+    expect(sJa.vikarPaaslag, 0.0);
+  });
+
+  test('tillitsvalgt: å nøle er verre enn både nei og innvilg på hver akse den treffer', () {
+    final sIgnorer = _rigg();
+    byggAvbrudd('tillitsvalgt', sIgnorer).ignorer(sIgnorer);
+
+    final sNei = _rigg();
+    byggAvbrudd('tillitsvalgt', sNei)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Nei'))
+        .gjor(sNei);
+
+    final sInnvilg = _rigg();
+    byggAvbrudd('tillitsvalgt', sInnvilg)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Innvilg'))
+        .gjor(sInnvilg);
+
+    // Penger: «Nei» er gratis i kroner. Nøling betaler likevel — samme
+    // regning som «Innvilg», bare uten at noen faktisk innvilget noe.
+    expect(sIgnorer.disponibelt(), 250000 - 8000,
+        reason: 'nøling betaler nattillegget akkurat som «Innvilg».');
+    expect(sNei.disponibelt(), 250000,
+        reason: '«Nei» koster ingenting i kroner.');
+    expect(sIgnorer.disponibelt(), lessThan(sNei.disponibelt()),
+        reason: 'nøling skal koste penger «Nei» slipper unna — ellers er '
+            'nøling like billig som å faktisk si nei.');
+    expect(sIgnorer.disponibelt(), sInnvilg.disponibelt(),
+        reason: 'nøling skal koste nøyaktig samme regning som «Innvilg» — '
+            'ikke en billigere utvei.');
+
+    // Moral: «Innvilg» gir et løft. «Nei» tar et trekk. Nøling skal aldri
+    // være bedre enn det verste av de to på denne aksen.
+    expect(sIgnorer.moral, 60, reason: 'nøling gir samme moraltrekk som «Nei» (70 − 10).');
+    expect(sNei.moral, 60);
+    expect(sInnvilg.moral, 82, reason: '«Innvilg» gir moral 70 + 12 = 82.');
+    expect(sIgnorer.moral, sNei.moral,
+        reason: 'nøling skal treffe moralen like hardt som «Nei» — ikke slippe unna med bare regninga.');
+    expect(sIgnorer.moral, lessThan(sInnvilg.moral),
+        reason: 'nøling skal ikke gi moralgevinsten «Innvilg» gir for faktisk å innvilge kravet.');
+  });
+
+  test('rygg: å nøle er verre enn både å stå natta og sende henne hjem på hver akse den treffer', () {
+    final sIgnorer = _rigg();
+    byggAvbrudd('rygg', sIgnorer).ignorer(sIgnorer);
+
+    final sSta = _rigg();
+    byggAvbrudd('rygg', sSta)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Stå'))
+        .gjor(sSta);
+
+    final sSend = _rigg();
+    byggAvbrudd('rygg', sSend)
+        .valg
+        .firstWhere((v) => v.tekst.startsWith('Send'))
+        .gjor(sSend);
+
+    // Kapasitet: «Stå natta» beholder personen (bare sliten: 24 → 23).
+    // «Send henne hjem» og nøling mister henne helt (24 → 20). Nøling skal
+    // aldri beholde mer kapasitet enn «Stå natta» gjør — det ville gjort
+    // nøling billigere enn å faktisk be henne stå.
+    expect(sSta.kapasitet(), 23, reason: '«Stå natta»: hun er der, men sliten (4 → 3).');
+    expect(sSend.kapasitet(), 20, reason: '«Send henne hjem»: hun er borte (−4 kapasitet).');
+    expect(sIgnorer.kapasitet(), 20, reason: 'nøling mister henne akkurat som «Send henne hjem».');
+    expect(sIgnorer.kapasitet(), lessThan(sSta.kapasitet()),
+        reason: 'nøling skal koste mer kapasitet enn «Stå natta» — ellers er '
+            'nøling en billigere utvei enn å faktisk be henne stå i det.');
+    expect(sIgnorer.kapasitet(), sSend.kapasitet(),
+        reason: 'nøling skal koste nøyaktig samme kapasitet som «Send henne hjem».');
+
+    // Moral: «Send henne hjem» gir et løft for å ha gjort det rette synlig.
+    // «Stå natta» tar et trekk. Nøling skal aldri være bedre enn det verste
+    // av de to på denne aksen.
+    expect(sSta.moral, 64, reason: '«Stå natta»: 70 − 6.');
+    expect(sSend.moral, 75, reason: '«Send henne hjem»: 70 + 5.');
+    expect(sIgnorer.moral, 64, reason: 'nøling gir samme moraltrekk som «Stå natta».');
+    expect(sIgnorer.moral, sSta.moral,
+        reason: 'nøling skal treffe moralen like hardt som «Stå natta» — ikke '
+            'slippe unna med bare kapasitetstapet.');
+    expect(sIgnorer.moral, lessThan(sSend.moral),
+        reason: 'nøling skal ikke gi moralgevinsten «Send henne hjem» gir for '
+            'faktisk å sende henne hjem.');
+  });
+
   test('hvert eneste avbrudd har nøyaktig to valg', () {
     for (final id in alleAvbrudd) {
       expect(byggAvbrudd(id, _rigg()).valg.length, 2,

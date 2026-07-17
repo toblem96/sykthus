@@ -418,7 +418,10 @@ Avbrudd _presse() => Avbrudd(
       },
     );
 
-/// Nabosykehuset. Sier du nei, husker de det til i morgen.
+/// Nabosykehuset. Sier du nei, husker de det til i morgen — og lar du de to
+/// sekundene renne ut, husker de det akkurat like godt. Nøling gir deg ikke
+/// svaret gratis; den tar personen som «Ja» ville gjort, og påslaget som
+/// «Nei» ville gjort.
 ///
 /// Navnet trekkes fra dem som faktisk er på vakt (eller, i det ytterste
 /// unntakstilfellet at ingen er det, fra hele stallen) — aldri et navn som
@@ -455,8 +458,11 @@ Avbrudd _nabo(GameState s) {
     ],
     ignorer: (st) {
       laan(st);
+      st.vikarPaaslag = 0.15;
       return Effekt(
-          'De ringte sjefen din i stedet. $navn dro. Ingen betalte deg noe.');
+          'De ringte sjefen din i stedet. $navn dro. Ingen betalte deg noe — '
+          'og siden du aldri svarte, napper de vikarer først i morgen òg. '
+          '(+15 % på børsen)');
     },
   );
 }
