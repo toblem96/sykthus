@@ -445,9 +445,9 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
   //    sluttfaktura. Konkurs og «det går bra»-måleren leser denne, ikke det
   //    endelige oppgjøret — det er samme rekkefølge som før, der sluttfakturaen
   //    ble trukket etter at netto var regnet ut.
-  final foreløpigNetto = s.bok.fold(0, (sum, p) => sum + p.belop);
-  final foreløpig = s.inngaende + foreløpigNetto;
-  final konkurs = foreløpig < -150000;
+  final forelopigNetto = s.bok.fold(0, (sum, p) => sum + p.belop);
+  final forelopig = s.inngaende + forelopigNetto;
+  final konkurs = forelopig < -150000;
 ```
 
 **Rekkefølgen er ikke valgfri.** `braDelta` (`simulering.dart:210-214`) leser
@@ -456,7 +456,7 @@ Flyttes oppgjøret til slutt uten videre, leser `braDelta` en verdi som ikke
 finnes ennå. Bytt derfor `(netto > 0 ? 4 : -5)` i `braDelta` med:
 
 ```dart
-      (foreløpigNetto > 0 ? 4 : -5);
+      (forelopigNetto > 0 ? 4 : -5);
 ```
 
 Det bevarer dagens oppførsel nøyaktig: `braDelta` så aldri sluttfakturaen før
@@ -475,7 +475,7 @@ I sluttregning-grenen, bytt `s.penger -= regning;` med:
 I gren fire, bytt `} else if (s.penger > 330000 || s.garBra >= 80) {` med:
 
 ```dart
-    } else if (foreløpig > 330000 || s.garBra >= 80) {
+    } else if (forelopig > 330000 || s.garBra >= 80) {
 ```
 
 - [ ] **Step 7: Gjør opp til slutt**
@@ -493,7 +493,7 @@ Rett før `return RapportData(` på slutten av `morgenOppgjor`, legg inn:
 ```
 
 `netto` her er det endelige tallet, inkludert en eventuell sluttfaktura —
-`foreløpigNetto` fra Step 5 brukes bare av `braDelta` og konkurs-sjekken.
+`forelopigNetto` fra Step 5 brukes bare av `braDelta` og konkurs-sjekken.
 
 og oppdater kallet:
 
@@ -1914,6 +1914,6 @@ Sjekklista er hele poenget med runden:
 - Spec-en nevnte ikke prosjektgruppas sluttfaktura (`simulering.dart:303`). Den er den samme lekkasjen som punkt 2 handler om — trukket fra kassa etter oppgjøret, usynlig i både nattens resultat og grafen. Den blir en post i Task 3. Dette endrer balanseringen litt: sluttfakturaen på 75 000 lander nå i nattens netto og i sparklinen, der den før falt utenfor.
 - Spec-en sa «vikarPaaslag brukes én kveld». Det viste seg å kollidere med at `nyKveld()` kjører før børsen bygges, så påslaget måtte deles i `vikarPaaslag` (settes i kveld N) og `aktivtPaaslag` (leses i kveld N+1). Se Task 10, Step 5.
 
-**Rekkefølge-feller funnet i egenkontrollen, rettet inline:** `braDelta` leser `netto` før oppgjøret finnes (Task 3, Step 5 — løst med `foreløpigNetto`), og `import 'dart:math'` i `rapport_screen.dart` blir ubrukt når `_okBar` ryker (Task 5, Step 2).
+**Rekkefølge-feller funnet i egenkontrollen, rettet inline:** `braDelta` leser `netto` før oppgjøret finnes (Task 3, Step 5 — løst med `forelopigNetto`), og `import 'dart:math'` i `rapport_screen.dart` blir ubrukt når `_okBar` ryker (Task 5, Step 2).
 
 **Balansering er ikke med i denne planen.** Ni nye avbrudd dytter på `garBra`, `moral` og kassa på måter ingen har spilltestet. Terskelen på 80 for statskutt, moralkurven og tilsynets 20 % × 20 000 må justeres *etter* at Task 14 har vært på telefonen — ikke gjettes på nå.
