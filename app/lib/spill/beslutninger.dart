@@ -54,7 +54,10 @@ class Avbrudd {
 }
 
 /// Alle avbrudd som finnes. Vakttesten går gjennom denne lista.
-const alleAvbrudd = ['skjema', 'kaffe', 'kurs', 'prosjekt'];
+const alleAvbrudd = [
+  'skjema', 'kaffe', 'kurs', 'prosjekt',
+  'ferie', 'praksis', 'amk',
+];
 
 /// Avbruddene som kan reises som «tilbud» akkurat nå — skjema har sin egen
 /// rytme og er ikke med her. [vist] er de som allerede har poppet opp i kveld.
@@ -66,6 +69,11 @@ List<String> ledigeTilbud(GameState s, Set<String> vist) {
       .length;
   if (tilstede >= 2 && !vist.contains('kurs')) pool.add('kurs');
   if (s.taskforcer > 0 && !vist.contains('prosjekt')) pool.add('prosjekt');
+  // Ferie, praksis og AMK kommer først fra og med natt 2 — natt 1 er allerede
+  // full av introduksjon (skjema, kaffe, kurs).
+  if (s.natt >= 2 && tilstede >= 1 && !vist.contains('ferie')) pool.add('ferie');
+  if (s.natt >= 2 && !vist.contains('praksis')) pool.add('praksis');
+  if (s.natt >= 2 && !vist.contains('amk')) pool.add('amk');
   return pool;
 }
 
@@ -76,6 +84,9 @@ Avbrudd byggAvbrudd(String id, GameState s) => switch (id) {
       'kaffe' => _kaffe(),
       'kurs' => _kurs(),
       'prosjekt' => _prosjekt(),
+      'ferie' => _ferie(s),
+      'praksis' => _praksis(),
+      'amk' => _amk(),
       _ => throw ArgumentError('ukjent avbrudd: $id'),
     };
 
@@ -115,6 +126,114 @@ Avbrudd _skjema() {
     ignorer: (s) => signer(s, iTide: false),
   );
 }
+
+/// Ferie. Den grusomste av dem alle: nøler du, drar han uansett — og du får
+/// moraltrekket i tillegg til hullet i vaktlista.
+///
+/// Navnet trekkes én gang når avbruddet bygges, fra dem som faktisk er på
+/// vakt i kveld (eller, i det ytterste unntakstilfellet at ingen er det, fra
+/// hele stallen — aldri et navn som ikke finnes i [s.ansatte]).
+Avbrudd _ferie(GameState s) {
+  final paa = s.paaVakt();
+  final kandidater = paa.isNotEmpty ? paa : s.ansatte;
+  final navn = velg(kandidater).navn;
+
+  void send(GameState st) {
+    final a = st.ansatte.firstWhere((a) => a.navn == navn,
+        orElse: () => st.ansatte.first);
+    a.borteIgjen = 4;
+  }
+
+  return Avbrudd(
+    id: 'ferie',
+    stempel: 'FERIESØKNAD',
+    tittel: '🏖 $navn har søkt om 4 dager',
+    tekst: '«Det er sommer. Jeg har ikke hatt fri siden mars.» '
+        'Han har rett. Det hjelper ikke.',
+    valg: [
+      Valg('Avslå', (st) {
+        final a = st.ansatte.firstWhere((a) => a.navn == navn,
+            orElse: () => st.ansatte.first);
+        st.moral = (st.moral - 8).clamp(0, 100);
+        if (a.status == 'frisk') a.status = 'sliten';
+        return Effekt('Ferien avslått. $navn sier ingenting. (moral −8)');
+      }, fare: true),
+      Valg('Innvilg', (st) {
+        send(st);
+        st.moral = (st.moral + 6).clamp(0, 100);
+        return Effekt('$navn har fri i fire netter. (moral +6)');
+      }),
+    ],
+    ignorer: (st) {
+      send(st);
+      st.moral = (st.moral - 10).clamp(0, 100);
+      return Effekt('Du svarte aldri på søknaden. $navn dro uansett. (moral −10)');
+    },
+  );
+}
+
+/// Praksisstudenter. Den eneste veien til gratis kapasitet i spillet — prisen
+/// er at noen må bruke natta på å veilede dem. Sier du nei, klarer avdelingen
+/// seg «fint» — og «det går bra»-måleren stiger. Det er fella: det koster
+/// litt moral med det samme også, for noen må dekke opp uten dem.
+Avbrudd _praksis() => Avbrudd(
+      id: 'praksis',
+      stempel: 'FRA HØGSKOLEN',
+      tittel: '🎒 To studenter i praksis',
+      tekst: 'De kan ta blodtrykk og trille senger. Noen må se dem i kortene '
+          'hele natta. Høgskolen betaler 6 000 for plassen.',
+      valg: [
+        Valg('Nei takk', (s) {
+          s.garBra = (s.garBra + 6).clamp(0, 100);
+          s.moral = (s.moral - 3).clamp(0, 100);
+          return const Effekt('Nei til studenter. «Avdelingen klarer seg fint,» '
+              'sier de — og kjenner det. («det går bra» +6, moral −3)');
+        }, fare: true),
+        Valg('Ta imot (+6 000)', (s) {
+          s.studenter += 2;
+          s.bok.add(const Post('Praksisplass — høgskolen', 6000));
+          s.moral = (s.moral - 8).clamp(0, 100);
+          return const Effekt(
+              'To studenter i natt: +4 kapasitet, +6 000. Noen må veilede. (moral −8)');
+        }),
+      ],
+      ignorer: (s) {
+        s.moral = (s.moral - 10).clamp(0, 100);
+        return const Effekt(
+            'Studentene møtte opp. Ingen visste om dem. De sto i gangen. (moral −10)');
+      },
+    );
+
+/// AMK. Den eneste som flytter det gule merket mens du ser på. Begge valg
+/// koster litt moral med det samme — nei fordi noen blir stående uten svar,
+/// ja fordi det er tre flere å ta hånd om — men å tie er dyrest av alle.
+Avbrudd _amk() => Avbrudd(
+      id: 'amk',
+      stempel: 'AMK PÅ TELEFONEN',
+      tittel: '🚑 «Kan dere ta tre til?»',
+      tekst: 'Nabomottaket har stengt. Tre pasienter står og venter på et svar '
+          'du ikke har lyst til å gi.',
+      valg: [
+        Valg('Nei — vi er fulle', (s) {
+          s.garBra = (s.garBra + 6).clamp(0, 100);
+          s.moral = (s.moral - 3).clamp(0, 100);
+          return const Effekt('Nei til AMK. Det ble notert at dere var «fulle». '
+              '(«det går bra» +6, moral −3)');
+        }),
+        Valg('Ja — send dem', (s) {
+          s.ekstraPasienter += 3;
+          s.moral = (s.moral - 2).clamp(0, 100);
+          return const Effekt(
+              'Tre til på vei. Refusjon for dem du rekker. (moral −2)');
+        }, fare: true),
+      ],
+      ignorer: (s) {
+        s.ekstraPasienter += 3;
+        s.moral = (s.moral - 6).clamp(0, 100);
+        return const Effekt(
+            'Du svarte ikke. De kom likevel. (+3 pasienter, moral −6)');
+      },
+    );
 
 /// Kaffemaskinen. Å si nei høres på vaktrommet; å ikke svare høres bedre.
 Avbrudd _kaffe() => Avbrudd(
