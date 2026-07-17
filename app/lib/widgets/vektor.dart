@@ -2,114 +2,132 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../spill/game_state.dart';
 import '../theme.dart';
 
-/// Kapasitetsbaren fra kveldsmøtet: fargede segmenter per gruppe
-/// og en stiplet gul behovs-linje. Alt tegnet i kode.
-class Kapasitetsbar extends StatelessWidget {
-  final List<Gruppe> grupper;
-  final int behov;
-  const Kapasitetsbar({super.key, required this.grupper, required this.behov});
+/// Bunnbaren: kapasitet mot forventning, låst nederst på Vaktbørsen.
+///
+/// Grønt er egne folk, rødt er alt du har skaffet deg, gult merke er
+/// pasientene som ventes. Sporet skaleres til det største av kapasitet og
+/// behov, så det tomme feltet mellom rød ende og merket *er* pasientene ingen
+/// tar imot — spilleren skal slippe å regne det ut selv mens klokka går.
+class Bunnbar extends StatelessWidget {
+  final int gronn, rod, behov;
+  const Bunnbar({super.key, required this.gronn, required this.rod, required this.behov});
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 62,
-      child: CustomPaint(
-        size: Size.infinite,
-        painter: _KapasitetsbarPainter(grupper, behov),
+    final kap = gronn + rod;
+    final mangel = behov - kap;
+    final (dom, domFarge) = mangel > 0
+        ? ('$mangel uten pleier', Farger.rod)
+        : mangel == 0
+            ? ('akkurat nok — så vidt', Farger.gronn)
+            : ('${-mangel} i overkant — og dyrt', Farger.gul);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 16, 10, 8),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Farger.panel,
+        border: Border.all(color: mangel > 0 ? Farger.rod : Farger.linje),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 26,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _BunnbarPainter(gronn, rod, behov),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('$gronn egne · $rod leid',
+                  style: mono.copyWith(fontSize: 11, color: Farger.dus)),
+              Text(dom,
+                  style: mono.copyWith(
+                      fontSize: 11, fontWeight: FontWeight.w700, color: domFarge)),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _KapasitetsbarPainter extends CustomPainter {
-  final List<Gruppe> grupper;
-  final int behov;
-  _KapasitetsbarPainter(this.grupper, this.behov);
-
-  static const farger = {
-    'pleier': Farger.kPleier,
-    'amf': Farger.kAmf,
-    'vikar': Farger.kVikar,
-    'gata': Farger.kGata,
-  };
+class _BunnbarPainter extends CustomPainter {
+  final int gronn, rod, behov;
+  _BunnbarPainter(this.gronn, this.rod, this.behov);
 
   @override
   void paint(Canvas canvas, Size size) {
-    const barTop = 24.0;
-    final barH = size.height - barTop - 4;
-    final kap = grupper.fold(0, (s, g) => s + g.kap);
-    final skala = max(max(kap, behov), 1);
+    const h = 16.0;
+    final top = size.height - h;
+    final skala = max(max(gronn + rod, behov), 1);
+    double bredde(int v) => v / skala * size.width;
 
-    // bakgrunn
-    final bak = RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, barTop, size.width, barH), const Radius.circular(4));
-    canvas.drawRRect(bak, Paint()..color = Farger.morkBakgrunn);
+    // spor
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, top, size.width, h), const Radius.circular(3)),
+      Paint()..color = Farger.morkBakgrunn,
+    );
 
-    // segmenter
-    var x = 2.0;
-    final synlige = grupper.where((g) => g.kap > 0).toList();
-    for (final g in synlige) {
-      final w = g.kap / skala * (size.width - 4) - 2;
+    // grønt, så rødt
+    var x = 0.0;
+    for (final (v, c) in [(gronn, Farger.kPleier), (rod, Farger.kAmf)]) {
+      final w = bredde(v);
       if (w <= 0) continue;
-      final rect = RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, barTop + 2, w, barH - 4), const Radius.circular(3));
-      canvas.drawRRect(rect, Paint()..color = farger[g.kl]!);
-
-      if (g.kl == 'amf') {
-        // diagonale striper for ⚡-segmentet
-        canvas.save();
-        canvas.clipRRect(rect);
-        final stripe = Paint()
-          ..color = Farger.kAmfMork
-          ..strokeWidth = 5;
-        for (var sx = x - barH; sx < x + w + barH; sx += 11) {
-          canvas.drawLine(
-              Offset(sx, barTop + barH), Offset(sx + barH, barTop), stripe);
-        }
-        canvas.restore();
+      canvas.drawRect(Rect.fromLTWH(x, top + 1, w, h - 2), Paint()..color = c);
+      if (w > 16) {
+        _tekst(canvas, '$v', Offset(x + w / 2, top + h / 2), Farger.morkTekst, 10,
+            senter: true);
       }
-
-      // kapasitetstall midt i segmentet
-      if (w > 18) {
-        final tp = TextPainter(
-          text: TextSpan(
-              text: '${g.kap}',
-              style: mono.copyWith(
-                  color: Farger.morkTekst, fontWeight: FontWeight.w700, fontSize: 12)),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas,
-            Offset(x + w / 2 - tp.width / 2, barTop + barH / 2 - tp.height / 2));
-      }
-      x += w + 2;
+      x += w;
     }
 
-    // stiplet behovslinje
-    final behovX = min(1.0, behov / skala) * (size.width - 4) + 2;
-    final strek = Paint()
-      ..color = Farger.gul
-      ..strokeWidth = 2;
-    var y = barTop - 5.0;
-    while (y < barTop + barH + 5) {
-      canvas.drawLine(Offset(behovX, y), Offset(behovX, min(y + 4, barTop + barH + 5)), strek);
-      y += 8;
-    }
-    final lapp = TextPainter(
+    // gult merke for forventede pasienter
+    final mx = bredde(behov).clamp(1.5, size.width - 1.5);
+    canvas.drawRRect(
+      // Merket holdes flush med sporets bunn (h + 4, ikke h + 8) — ellers
+      // stikker det 4 px under selve tegneflaten på alle verdier, og blør inn
+      // i raden med tallene rett under.
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(mx - 1.5, top - 4, 3, h + 4), const Radius.circular(2)),
+      Paint()..color = Farger.gul,
+    );
+    _tekst(canvas, '~$behov ventes', Offset(mx, 0), Farger.gul, 10,
+        senter: true, maksX: size.width);
+  }
+
+  void _tekst(Canvas canvas, String s, Offset p, Color farge, double str,
+      {bool senter = false, double? maksX}) {
+    final tp = TextPainter(
       text: TextSpan(
-          text: '~$behov ±4 pasienter?',
-          style: mono.copyWith(color: Farger.gul, fontSize: 11)),
+          text: s,
+          style: TextStyle(
+              color: farge,
+              fontSize: str,
+              fontWeight: FontWeight.w700,
+              fontFamily: 'monospace')),
       textDirection: TextDirection.ltr,
     )..layout();
-    final lappX = (behovX - lapp.width / 2).clamp(0.0, size.width - lapp.width);
-    lapp.paint(canvas, Offset(lappX, 2));
+    var dx = senter ? p.dx - tp.width / 2 : p.dx;
+    // maksX - tp.width kan bli negativt hvis merketeksten er bredere enn hele
+    // sporet (svært smal skjerm + tresifret behov). clamp krever lower <=
+    // upper, så vi bunner ut på 0.0 i stedet for å krasje.
+    if (maksX != null) dx = dx.clamp(0.0, max(0.0, maksX - tp.width));
+    tp.paint(canvas, Offset(dx, senter && maksX == null ? p.dy - tp.height / 2 : p.dy));
   }
 
   @override
-  bool shouldRepaint(_KapasitetsbarPainter old) =>
-      old.behov != behov || old.grupper != grupper;
+  bool shouldRepaint(_BunnbarPainter old) =>
+      old.gronn != gronn || old.rod != rod || old.behov != behov;
 }
 
 /// Kasse-graf natt for natt (sparkline), tegnet i kode.

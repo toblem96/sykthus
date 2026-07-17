@@ -254,7 +254,6 @@ class _PlanScreenState extends State<PlanScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _klokkePanel(),
-                          _kapTiles(),
                           _garBraPanel(),
                           _borsPanel(),
                           if (s.taskforcer > 0) _prosjektPanel(),
@@ -264,6 +263,11 @@ class _PlanScreenState extends State<PlanScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  Bunnbar(
+                    gronn: s.gronnKap(),
+                    rod: s.rodKap(),
+                    behov: s.forventetPasienter(),
+                  ),
                   PrimarKnapp(tekst: 'Start vakta nå →', onPressed: _start),
                 ],
               ),
@@ -271,55 +275,6 @@ class _PlanScreenState extends State<PlanScreen> {
             if (avbrudd != null) _avbruddOverlay(),
           ],
         ),
-      ),
-    );
-  }
-
-  // ---- tydelig kapasitet vs. forventet ----
-  Widget _kapTiles() {
-    final pas = s.forventetPasienter();
-    final kap = s.kapasitet();
-    final ok = kap >= pas;
-    final farge = ok ? Farger.gronn : (kap >= pas * 0.75 ? Farger.gul : Farger.rod);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: _statFlis('FORVENTET I NATT', '~$pas', '± 4 — anslaget lyver litt', Farger.gul),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _statFlis('DIN KAPASITET', '$kap',
-                ok ? 'holder — så vidt' : 'for lite · folk må vente', farge),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statFlis(String lbl, String tall, String sub, Color farge) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Farger.panel,
-        border: Border.all(color: Farger.linje),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(lbl,
-              style: const TextStyle(fontSize: 9.5, letterSpacing: 1.3, color: Farger.dus)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(tall,
-                style: mono.copyWith(fontSize: 26, fontWeight: FontWeight.w700, color: farge)),
-          ),
-          const SizedBox(height: 2),
-          Text(sub, style: const TextStyle(fontSize: 10.5, color: Farger.dus)),
-        ],
       ),
     );
   }
@@ -566,16 +521,6 @@ class _PlanScreenState extends State<PlanScreen> {
 
   // ---- egne folk: ⚡ og kaffe + kapasitet ----
   Widget _egneFolkPanel() {
-    final pas = s.forventetPasienter();
-    final kap = s.kapasitet();
-    final domFarge = kap >= pas
-        ? Farger.gronn
-        : (kap >= pas * 0.75 ? Farger.gul : Farger.rod);
-    final dom = kap >= pas
-        ? 'Dette kan faktisk gå. Mistenkelig.'
-        : kap >= pas * 0.75
-            ? 'Stramt. Noen kommer til å vente.'
-            : 'Dette går galt. Spørsmålet er hvor galt.';
     final harMaskin = meta.har('kaffemaskin');
     return Panel(
       tittel: 'Egne folk',
@@ -627,14 +572,6 @@ class _PlanScreenState extends State<PlanScreen> {
             _lonnRad(),
             const SizedBox(height: 10),
             _moralBar(),
-            const SizedBox(height: 12),
-            Kapasitetsbar(grupper: s.grupper(), behov: pas),
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Kapasitet $kap av ~$pas · $dom',
-                  style: mono.copyWith(fontSize: 12, color: domFarge)),
-            ),
           ],
         ),
       ),
