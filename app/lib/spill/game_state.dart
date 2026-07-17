@@ -40,6 +40,24 @@ const lonnNormal = 6000;
 const lonnMin = 3000;
 const lonnMaks = 8000;
 
+/// Én linje i nattens bok. Positivt beløp er inn, negativt er ut.
+///
+/// All pengebevegelse går gjennom boka og gjøres opp ett sted, i
+/// [morgenOppgjor]. Det er det som gjør at kassa spilleren ser og linjene i
+/// morgenrapporten forteller samme historie — før dette fantes det to veier ut
+/// av kassa som ikke visste om hverandre.
+class Post {
+  /// Vises som egen linje i rapporten, eller slås sammen på [gruppe].
+  final String tekst;
+
+  final int belop;
+
+  /// Like poster slås sammen under denne etiketten («Vikarer ×4»).
+  final String? gruppe;
+
+  const Post(this.tekst, this.belop, {this.gruppe});
+}
+
 class Ansatt {
   final String navn;
   String status; // frisk | sliten | sykemeldt
@@ -114,13 +132,12 @@ class GameState {
   int gatefolk = 0;
   List<String> gataNavn = []; // navnene du faktisk ringte inn fra gata
 
-  /// Låst pris for nattens innleide, satt på Vaktbørsen. Betales i morgen-
-  /// oppgjøret (ikke ved innringing), så rapportøkonomien holder seg hel.
-  int vikarKost = 0;
-  int gataKost = 0;
+  /// Nattens bok. Alt som koster eller gir penger havner her, og gjøres opp
+  /// i [morgenOppgjor]. Tømmes av [nyKveld].
+  final List<Post> bok = [];
 
-  /// Gebyrer fra skjemaveldet i natt — signering koster faktisk noe.
-  int adminKost = 0;
+  /// Kassa slik den sto da kvelden begynte — morgenrapportens åpningsbalanse.
+  int inngaende = 250000;
 
   /// #1 «Det går bra»-måleren (0–100). Leverer du for godt, fylles den —
   /// og over 80 kutter staten. Fella er hele poenget.
@@ -149,6 +166,10 @@ class GameState {
 
   /// Egen/kjøpt kaffemaskin: alltid på, alltid gratis.
   bool get harFastKaffe => meta.har('kaffemaskin') || kaffemaskinKjopt;
+
+  /// Kassa slik den blir hvis natta slutter nå: det du har, minus alt du
+  /// allerede har forpliktet deg til. Dette er tallet [Topplinje] viser.
+  int disponibelt() => penger + bok.fold(0, (sum, p) => sum + p.belop);
 
   List<Ansatt> paaVakt() => ansatte
       .where((a) => a.status != 'sykemeldt' && !a.sluttet && !a.paaKurs)
@@ -190,25 +211,29 @@ class GameState {
     return (pris / 500).round() * 500;
   }
 
-  Kostnader nattKostnader() => Kostnader(
-        lonn: paaVakt().length * lonn,
-        amf: ansatte.where((a) => a.amf && a.status != 'sykemeldt').length * 1500,
-        // Prisene ble låst på børsen — vi betaler det vi faktisk ringte inn til.
-        vikar: vikarKost,
-        gate: gataKost,
-        taskforce: taskforceKost * taskforcer,
-        kaffe: (kaffe && !harFastKaffe) ? 1200 : 0,
-        admin: adminKost,
-      );
+  Kostnader nattKostnader() {
+    final vikarSum = bok.fold(0, (sum, p) => sum + (p.gruppe == 'Vikarer' ? p.belop : 0));
+    final gataSum = bok.fold(0, (sum, p) => sum + (p.gruppe == 'Gata' ? p.belop : 0));
+    final adminSum = bok.fold(0, (sum, p) => sum + (p.gruppe == 'Admin' ? p.belop : 0));
+
+    return Kostnader(
+      lonn: paaVakt().length * lonn,
+      amf: ansatte.where((a) => a.amf && a.status != 'sykemeldt').length * 1500,
+      vikar: vikarSum,
+      gate: gataSum,
+      taskforce: taskforceKost * taskforcer,
+      kaffe: (kaffe && !harFastKaffe) ? 1200 : 0,
+      admin: adminSum,
+    );
+  }
 
   /// Ny kveld på Vaktbørsen: nulls tilbake det du leide sist natt, så du
-  /// bemanner ferskt hver gang.
+  /// bemanner ferskt hver gang, og lås åpningsbalansen rapporten skal vise.
   void nyKveld() {
     vikarer = 0;
     gatefolk = 0;
-    vikarKost = 0;
-    gataKost = 0;
-    adminKost = 0;
     gataNavn = [];
+    bok.clear();
+    inngaende = penger;
   }
 }
