@@ -57,6 +57,7 @@ class Avbrudd {
 const alleAvbrudd = [
   'skjema', 'kaffe', 'kurs', 'prosjekt',
   'ferie', 'praksis', 'amk',
+  'journal', 'privat', 'presse',
 ];
 
 /// Avbruddene som kan reises som «tilbud» akkurat nå — skjema har sin egen
@@ -75,6 +76,9 @@ List<String> ledigeTilbud(GameState s, Set<String> vist) {
   if (s.natt >= 2 && tilstede >= 1 && !vist.contains('ferie')) pool.add('ferie');
   if (s.natt >= 2 && !vist.contains('praksis')) pool.add('praksis');
   if (!vist.contains('amk')) pool.add('amk');
+  if (s.natt >= 2 && !vist.contains('journal')) pool.add('journal');
+  if (s.natt >= 3 && !vist.contains('privat')) pool.add('privat');
+  if (s.alvorlige > 0 && !vist.contains('presse')) pool.add('presse');
   return pool;
 }
 
@@ -88,6 +92,9 @@ Avbrudd byggAvbrudd(String id, GameState s) => switch (id) {
       'ferie' => _ferie(s),
       'praksis' => _praksis(),
       'amk' => _amk(),
+      'journal' => _journal(),
+      'privat' => _privat(),
+      'presse' => _presse(),
       _ => throw ArgumentError('ukjent avbrudd: $id'),
     };
 
@@ -310,5 +317,89 @@ Avbrudd _prosjekt() => Avbrudd(
         s.moral = (s.moral - 3).clamp(0, 100);
         return const Effekt(
             'Forslag ikke besvart (−6 000). De snakker om deg. (moral −3)');
+      },
+    );
+
+/// Journalsystemet. Det reneste penger-mot-kapasitet-valget i spillet.
+Avbrudd _journal() => Avbrudd(
+      id: 'journal',
+      stempel: 'DRIFTSMELDING',
+      tittel: '💻 Helseportalen er nede',
+      tekst: '«Vi jobber med saken.» Leverandøren tilbyr hastesupport i natt '
+          'for 15 000. Alternativet er penn og papir.',
+      valg: [
+        Valg('Papir (−4 kap.)', (s) {
+          s.kapTrekk += 4;
+          return const Effekt('Papir og penn. Alt tar dobbelt så lang tid. (−4 kapasitet)');
+        }, fare: true),
+        Valg('Hastesupport (−15 000)', (s) {
+          s.bok.add(const Post('Hastesupport — Helseportalen', -15000));
+          return const Effekt('Support kjøpt: −15 000. Det virket. Nesten med en gang.');
+        }),
+      ],
+      ignorer: (s) {
+        s.bok.add(const Post('Hastesupport — Helseportalen', -15000));
+        s.kapTrekk += 4;
+        return const Effekt(
+            'Ingen tok avgjørelsen. Fakturaen kom likevel: −15 000, og −4 kapasitet.');
+      },
+    );
+
+/// Privat pasient. Den skarpeste satiren i katalogen: du får 40 000 for en seng
+/// du ikke har, måleren stiger fordi regnskapet ser bedre ut, og prisen betales
+/// av noen i korridoren.
+Avbrudd _privat() => Avbrudd(
+      id: 'privat',
+      stempel: 'HENVENDELSE',
+      tittel: '💼 «Jeg betaler for en seng»',
+      tekst: 'Han har forsikring og advokat. 40 000 for en natt. '
+          'Sengen finnes. Den er bare ikke ledig.',
+      valg: [
+        Valg('Nei (−6 000)', (s) {
+          s.bok.add(const Post('Ledelsens «bistand» etter avslag', -6000));
+          s.moral = (s.moral + 6).clamp(0, 100);
+          return const Effekt(
+              'Du sa nei. Vaktrommet jubler (moral +6). Ledelsen sendte en regning (−6 000).');
+        }),
+        Valg('Ja (+40 000)', (s) {
+          s.bok.add(const Post('Privat pasient', 40000));
+          s.kapTrekk += 2;
+          s.garBra = (s.garBra + 8).clamp(0, 100);
+          return const Effekt(
+              'Sengen er hans: +40 000, −2 kapasitet. Regnskapet ser strålende ut. («det går bra» +8)');
+        }, fare: true),
+      ],
+      ignorer: (s) {
+        s.kapTrekk += 2;
+        return const Effekt(
+            'Ingen svarte. Han la seg i sengen uansett. −2 kapasitet, ingen penger.');
+      },
+    );
+
+/// Pressen. Eneste avbruddet som kan senke «det går bra»-måleren — og det
+/// koster deg i kroner å være ærlig.
+Avbrudd _presse() => Avbrudd(
+      id: 'presse',
+      stempel: 'PRESSEHENVENDELSE',
+      tittel: '📰 «Stemmer det med korridorpasienter?»',
+      tekst: 'Journalisten har tallene alt. Spørsmålet er bare hva du sier.',
+      valg: [
+        Valg('«Ingen kommentar»', (s) {
+          s.garBra = (s.garBra + 8).clamp(0, 100);
+          s.moral = (s.moral - 4).clamp(0, 100);
+          return const Effekt(
+              '«Ingen kommentar.» De ansatte leste det på nett. («det går bra» +8, moral −4)');
+        }, fare: true),
+        Valg('Svar ærlig (−10 000)', (s) {
+          s.garBra = (s.garBra - 12).clamp(0, 100);
+          s.bok.add(const Post('Kommunikasjonsbistand — pålagt', -10000));
+          return const Effekt(
+              'Du fortalte sannheten. Direktoratet sendte en kommunikasjonsrådgiver. (−10 000, «det går bra» −12)');
+        }),
+      ],
+      ignorer: (s) {
+        s.moral = (s.moral - 8).clamp(0, 100);
+        return const Effekt(
+            'Du svarte ikke. Saken kom på trykk med «ønsket ikke å uttale seg». (moral −8)');
       },
     );
