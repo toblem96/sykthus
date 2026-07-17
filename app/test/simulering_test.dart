@@ -24,29 +24,6 @@ void main() {
     expect(s.kapasitet(), 12 + 3 + 8 + 6 + 3);
   });
 
-  test('nattkostnader: børsprisene er låst, resten regnes ut', () {
-    final s = GameState();
-    // Vikar og gata prises på Vaktbørsen og låses der — nattregninga bruker
-    // det vi faktisk ringte inn til, ikke en satsberegning.
-    s.vikarer = 1;
-    s.vikarKost = 18000;
-    s.gatefolk = 2;
-    s.gataKost = 4000;
-    s.taskforcer = 1;
-    s.adminKost = 1500; // ett signert skjema
-    s.kaffe = true;
-    s.ansatte[0].amf = true;
-    final k = s.nattKostnader();
-    expect(k.lonn, 36000); // 6 på vakt à 6000
-    expect(k.amf, 1500);
-    expect(k.vikar, 18000);
-    expect(k.gate, 4000);
-    expect(k.taskforce, 25000);
-    expect(k.kaffe, 1200);
-    expect(k.admin, 1500);
-    expect(k.sum, 36000 + 1500 + 18000 + 4000 + 25000 + 1200 + 1500);
-  });
-
   test('klokka starter 23:00 og går til 07:00', () {
     expect(kl(0), '23:00');
     expect(kl(60), '00:00');
@@ -91,7 +68,7 @@ void main() {
       final poeng0 = s.poeng;
       final data = morgenOppgjor(s, r);
       expect(s.penger, for0 + data.netto);
-      expect(data.netto, data.inntekt - data.utgifter - data.rente);
+      expect(data.netto, data.inntekt - data.utgifter);
       expect(s.poeng, poeng0 + data.dPoeng);
       expect(data.dPoeng, r.behandlet - r.nyeMindre * 2 - r.nyeAlvorlige * 10);
       expect(s.hist.last, s.penger);

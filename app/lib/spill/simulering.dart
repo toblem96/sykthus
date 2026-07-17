@@ -171,17 +171,21 @@ class _Pasient {
 /// Resultatet av morgenoppgjøret — beregnes ÉN gang før rapporten vises.
 class RapportData {
   final NattResultat res;
-  final Kostnader k;
-  final int inntekt, utgifter, rente, netto, dPoeng, kutt;
-  final List<String> nyeSyke;
-  final List<String> nyeSluttet;
+
+  /// Kassa da kvelden begynte.
+  final int inngaende;
+
+  /// Alle linjene i nattens oppgjør, i den rekkefølgen de oppsto.
+  final List<Post> poster;
+
+  final int netto, dPoeng, kutt;
+  final List<String> nyeSyke, nyeSluttet;
   final bool konkurs;
-  RapportData({
+
+  const RapportData({
     required this.res,
-    required this.k,
-    required this.inntekt,
-    required this.utgifter,
-    required this.rente,
+    required this.inngaende,
+    required this.poster,
     required this.netto,
     required this.dPoeng,
     required this.kutt,
@@ -189,17 +193,45 @@ class RapportData {
     required this.nyeSluttet,
     required this.konkurs,
   });
+
+  int get inntekt =>
+      poster.where((p) => p.belop > 0).fold(0, (sum, p) => sum + p.belop);
+
+  int get utgifter =>
+      -poster.where((p) => p.belop < 0).fold(0, (sum, p) => sum + p.belop);
 }
 
 RapportData morgenOppgjor(GameState s, NattResultat r) {
-  final k = s.nattKostnader();
+  // 1. Postene som først er kjent nå: bemanningen slik den sto 23:00, og det
+  //    natta selv fant på. Alt spilleren forpliktet seg til i kveld ligger
+  //    allerede på boka.
+  s.bok.add(Post('Refusjon — ${r.behandlet} pasienter', r.behandlet * s.refusjon));
+  s.bok.add(Post('Lønn — ${s.paaVakt().length} på vakt', -s.paaVakt().length * s.lonn));
 
-  final inntekt = r.behandlet * s.refusjon;
-  final utgifter = k.sum + r.ekstraKost;
-  final rente = s.penger < 0 ? (s.penger.abs() * 0.15).round() : 0;
-  final netto = inntekt - utgifter - rente;
-  s.penger += netto;
-  s.hist.add(s.penger);
+  final amf = s.ansatte.where((a) => a.amf && a.status != 'sykemeldt').length;
+  if (amf > 0) s.bok.add(Post('⚡-tillegg ×$amf', -amf * 1500));
+  if (s.kaffe && !s.harFastKaffe) {
+    s.bok.add(const Post('Kaffe til vaktrommet', -1200));
+  }
+  if (s.taskforcer > 0) {
+    s.bok.add(Post('Prosjektgruppa ×${s.taskforcer}',
+        -s.taskforceKost * s.taskforcer));
+  }
+  if (r.ekstraKost > 0) s.bok.add(Post('Nattens uhell', -r.ekstraKost));
+
+  // 2. Renter regnes av den inngående balansen — som før, der renta ble regnet
+  //    før kassa ble oppdatert.
+  if (s.inngaende < 0) {
+    s.bok.add(Post('Renter på overtrekk', -(s.inngaende.abs() * 0.15).round()));
+  }
+
+  // 3. Balansen slik den ligger an nå, før prosjektgruppas eventuelle
+  //    sluttfaktura. Konkurs og «det går bra»-måleren leser denne, ikke det
+  //    endelige oppgjøret — det er samme rekkefølge som før, der sluttfakturaen
+  //    ble trukket etter at netto var regnet ut.
+  final forelopigNetto = s.bok.fold(0, (sum, p) => sum + p.belop);
+  final forelopig = s.inngaende + forelopigNetto;
+  final konkurs = forelopig < -150000;
 
   final dPoeng = r.behandlet - r.nyeMindre * 2 - r.nyeAlvorlige * 10;
   s.poeng += dPoeng;
@@ -210,7 +242,7 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
   final braDelta = (r.behandlet >= r.antall ? 8 : 0) +
       (r.nyeAlvorlige == 0 ? 6 : -10 * r.nyeAlvorlige) -
       r.nyeMindre * 2 +
-      (netto > 0 ? 4 : -5);
+      (forelopigNetto > 0 ? 4 : -5);
   s.garBra = (s.garBra + braDelta).clamp(0, 100);
 
   // Folk som var på kurs er tilbake til neste natt.
@@ -284,7 +316,6 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
   // Egen/kjøpt kaffemaskin holder seg på; ellers avbestilles kaffen.
   s.kaffe = s.harFastKaffe;
 
-  final konkurs = s.penger < -150000;
   var kutt = 0;
 
   if (!konkurs) {
@@ -300,7 +331,7 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
     if (s.taskforcer > 0 && s.rolige >= 3) {
       // Etter tre rolige netter trekker de seg — med en heftig sluttfaktura.
       final regning = s.taskforceKost * 3;
-      s.penger -= regning;
+      s.bok.add(Post('Sluttfaktura — prosjektgruppa', -regning));
       s.taskforcer = 0;
       s.rolige = 0;
       s.avis = '${velg(prosjektSluttregning)}\n\nSluttfaktura: −${kr(regning)}.';
@@ -316,7 +347,7 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
           'som går). De drar først etter 3 netter uten alvorlige avvik — og '
           'sender en solid sluttregning på vei ut.';
       s.avisType = 'gratulerer';
-    } else if (s.penger > 330000 || s.garBra >= 80) {
+    } else if (forelopig > 330000 || s.garBra >= 80) {
       // Går det for bra, trekker staten støtte — i klingende kroner.
       final kuttKr = 300 + rnd(6) * 100; // 300–800
       s.refusjon = max(1500, s.refusjon - kuttKr);
@@ -343,12 +374,18 @@ RapportData morgenOppgjor(GameState s, NattResultat r) {
     }
   }
 
+  // 4. Ett oppgjør, ett sted. Boka tømmes så disponibelt() ikke teller
+  //    nattens poster to ganger på rapportskjermen.
+  final poster = List<Post>.from(s.bok);
+  final netto = s.bok.fold(0, (sum, p) => sum + p.belop);
+  s.penger += netto;
+  s.hist.add(s.penger);
+  s.bok.clear();
+
   return RapportData(
     res: r,
-    k: k,
-    inntekt: inntekt,
-    utgifter: utgifter,
-    rente: rente,
+    inngaende: s.inngaende,
+    poster: poster,
     netto: netto,
     dPoeng: dPoeng,
     kutt: kutt,

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sykthus/spill/beslutninger.dart';
 import 'package:sykthus/spill/game_state.dart';
 import 'package:sykthus/spill/meta.dart';
+import 'package:sykthus/spill/simulering.dart';
 
 void main() {
   test('disponibelt = kassa pluss nattens bok', () {
@@ -45,6 +46,29 @@ void main() {
         expect(s.penger, 250000,
             reason: '«$id» endret kassa direkte. Bruk s.bok.add(Post(...)).');
       }
+    }
+  });
+
+  test('regnskapet går opp: inngående + netto = kassa, og linjene summerer', () {
+    for (var run = 0; run < 100; run++) {
+      final s = GameState();
+      s.natt = 1 + rnd(8);
+      s.nyKveld();
+      s.bok.add(const Post('Vikar «Bjørn»', -14500, gruppe: 'Vikarer'));
+      final inn = s.inngaende;
+
+      final r = simulerNatt(s);
+      final data = morgenOppgjor(s, r);
+
+      expect(s.penger, inn + data.netto,
+          reason: 'kassa skal flytte seg nøyaktig så mye som oppgjøret sier');
+      expect(data.inngaende, inn);
+      expect(data.poster.fold<int>(0, (sum, p) => sum + p.belop), data.netto,
+          reason: 'linjene rapporten viser skal summere til netto');
+      expect(data.netto, data.inntekt - data.utgifter);
+      expect(s.hist.last, s.penger);
+      expect(s.bok, isEmpty, reason: 'boka skal tømmes, ellers teller '
+          'disponibelt() nattens poster to ganger på rapportskjermen');
     }
   });
 }
