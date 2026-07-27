@@ -1,11 +1,11 @@
 {
-    "name": "sykthus",
-    "short_name": "sykthus",
+    "name": "SYKTHUS – Nattvaktsimulator",
+    "short_name": "SYKTHUS",
     "start_url": ".",
-    "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "display": "fullscreen",
+    "background_color": "#0d1a17",
+    "theme_color": "#0d1a17",
+    "description": "Overlev natta på et underbemanna norsk sykehus.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
